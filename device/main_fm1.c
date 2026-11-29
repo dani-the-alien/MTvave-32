@@ -56,7 +56,7 @@
 #define FELUCCA_OTA 1              /* the update entry (M-UPGRADE over USB-MIDI): must stay on */
 #define FELUCCA_ID MTV_FW_ID
 #define FELUCCA_USB_MANUFACTURER "MTvave-32"
-#define FELUCCA_USB_PRODUCT "MTvave-32"
+#define FELUCCA_USB_PRODUCT "FM-1 MTvave-32"  /* "FM-1" first: felucca-bsp's fm1_install.py (and Felucca's tools) find the device by it */
 #define FELUCCA_MIDI_IN_RAW(pkt) dev_usb_raw(pkt)
 #define RING_PUBLISH() __asm__ volatile("" ::: "memory")
 /* the only flash the firmware may write: chip/ota.c's staging area for the package's update loader */
