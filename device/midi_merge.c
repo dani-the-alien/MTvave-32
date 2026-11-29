@@ -17,6 +17,7 @@ void mm_init(mm_t *m, mm_sink_fn sink)
     m->owner = -1;
     m->sink = sink;
     m->now_ms = 0;
+    m->sysex_frames = 0;
     m->lost_short = m->lost_sysex = m->filtered_sysex = m->owner_timeouts = 0;
 }
 
@@ -74,6 +75,7 @@ void mm_byte(mm_t *m, int src, uint8_t b, uint32_t now_ms)
         if (s->sx == 2u) {
             m->sink(&b, 1);
             m->msgs[src]++;
+            m->sysex_frames++;
             release(m);
         }
         s->sx = 0;

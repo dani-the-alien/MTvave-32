@@ -34,9 +34,20 @@
 #ifndef MTV_UNIT_ID
 #define MTV_UNIT_ID 0x10u          /* the synth's device id (the MT-32's default) */
 #endif
+#ifndef MTV_CONSOLE
+#define MTV_CONSOLE 1              /* 1: a USB serial console (CDC-ACM) beside MIDI: a status log (dev builds) */
+#endif
+#ifndef MTV_UAC
+#define MTV_UAC 0                  /* 1: a USB sound card input: the synth's stereo output to the computer */
+#endif
 
 /* ------------------------------------------- the BSP, configured here --- */
-#define FELUCCA_CDC 0              /* no serial console: a plain class-compliant USB-MIDI device */
+#define HALF_FRAMES 256u           /* audio: frames a half buffer, 5.8 ms at ~44,117.6 Hz (usb.c's UAC uses it) */
+#define FELUCCA_CDC MTV_CONSOLE    /* the console: an IAD composite, MIDI + CDC-ACM (chip/usb.c) */
+#define FELUCCA_UAC MTV_UAC        /* USB audio input (UAC1), 16-bit stereo at 44.1 kHz, asynchronous */
+#define FELUCCA_UAC_48K 0          /* 44.1 kHz only: 48 kHz would need uac_fir.h (not in the BSP) and a resampler */
+#define FELUCCA_UAC_MIDI_LAST 1    /* macOS 13-15 find the audio device only with MIDI the last interface (#67) */
+#define FELUCCA_UAC_DEEP 1         /* a half more in usb.c's ring (+5.8 ms): our renders may take over 40 % */
 #define FELUCCA_OTA 1              /* the update entry (M-UPGRADE over USB-MIDI): must stay on */
 #define FELUCCA_ID MTV_FW_ID
 #define FELUCCA_USB_MANUFACTURER "MTvave-32"
@@ -85,7 +96,6 @@ static volatile struct { uint32_t magic, pending, failed; } guard __attribute__(
 #define HEALTHY_MS 3000u
 
 /* ---------------------------------------------------------------- audio --- */
-#define HALF_FRAMES 256u                                   /* 5.8 ms a half at ~44,117.6 Hz */
 #define HALF_WORDS (HALF_FRAMES * FM1_AUDIO_CHANNELS)
 #define HALF_TICKS (HALF_FRAMES * FM1_AUDIO_RATE_DEN)      /* TIMER4 ticks a half: 139,264 */
 #define SYNTH_RATE ((FM1_AUDIO_RATE_NUM + FM1_AUDIO_RATE_DEN / 2u) / FM1_AUDIO_RATE_DEN)   /* 44118 */
@@ -108,6 +118,8 @@ static volatile struct {
     uint32_t win_n;
     uint32_t cyc_last, cyc_max;   /* cycles a render (MTV_PERF_CYCLES: nested TIMER5 included) */
     uint32_t mhz;                 /* measured core clock (MTV_PERF_CYCLES) */
+    uint32_t uac_last;            /* ticks uac_tap took (MTV_UAC), inside the render's figure */
+    uint32_t nested_last;         /* ticks TIMER5 spent nested in the last render (the UAC's packets among them) */
 } perf;
 
 void fm1_alnk0_irq(void)                           /* via isr_alnk0 (chip/fm1_isr.S) */
@@ -125,10 +137,21 @@ void fm1_alnk0_irq(void)                           /* via isr_alnk0 (chip/fm1_is
             mtv_synth_set_channel_layout(req_layout);
             req_layout = 0xFFu;
         }
+#if MTV_UAC
+        uac_render_start();                        /* (is a host recording? room in usb.c's ring?) */
+#endif
         mtv_synth_render(rbuf, HALF_FRAMES);
         for (i = 0; i < HALF_WORDS; i++)
             o[i] = (int32_t)rbuf[i] * 256;         /* PCM16 -> the DMA's Q23 in 32 bits */
         fm1_audio_ack_half();
+#if MTV_UAC
+        {
+            uint32_t u0 = fm1_ticks();
+            uac_tap(o, HALF_FRAMES);               /* the same half to the USB audio ring (TIMER5 sends it) */
+            perf.uac_last = fm1_ticks() - u0;
+        }
+#endif
+        perf.nested_last = t5_nested;
         dt = fm1_ticks() - t0 - t5_nested;
         if (MTV_PERF_CYCLES) {
             perf.cyc_last = fm1_perf_cycles() - c0;
@@ -309,7 +332,7 @@ static void synth_in(const uint8_t *b, uint32_t n)
 void fm1_timer5_irq(void)                          /* 10 kHz, via isr_timer5 */
 {
     static uint32_t sub, last, acc, owed;
-    uint32_t t0 = fm1_ticks();
+    uint32_t t0 = fm1_ticks(), usb_due;
     fm1_timer5_ack();
     fm1_input_tick();
     acc += t0 - last;
@@ -318,13 +341,18 @@ void fm1_timer5_irq(void)                          /* 10 kHz, via isr_timer5 */
         acc -= 1000u * FM1_TICKS_PER_US;
         fm1_ms++;
     }
-    if (sub % 5u == 0u)
+    usb_due = sub % 5u == 0u;
+    if (usb_due)
         owed = 1;                                  /* 2 kHz: USB */
     if (sub % 5u == 2u)
         trs_poll(fm1_ms);                          /* 2 kHz: TRS, even during the render */
     if (++sub == 10u)
         sub = 0;
     if (in_audio) {
+#if MTV_UAC
+        if (usb_due)
+            uac_service();                         /* a USB audio packet a ms cannot wait for the render (EP4 only) */
+#endif
         t5_nested += fm1_ticks() - t0;
         return;
     }
@@ -454,6 +482,172 @@ static void fm1_fault(const fm1_crash_t *c)
     fm1_reboot();
 }
 
+/* -------------------------------------------------------------- console --- */
+/* MTV_CONSOLE: the USB serial port (CDC-ACM; any baud rate) carries a status line once a second and a line
+ * at each event (the display's text, SysEx errors, drops, panel actions). Main loop only: lines go into
+ * usb.c's console ring, which usb_poll sends; while no terminal is open (DTR off) or the ring is full,
+ * they are dropped (counted), never waited for. Keys typed: h help, p status now, z zero the maxima,
+ * u update mode (UBOOT). */
+#if MTV_CONSOLE
+static uint32_t con_lost;
+static char con_buf[160];
+static uint32_t con_n;
+static void con_c(char c)
+{
+    if (con_n < sizeof con_buf)
+        con_buf[con_n++] = c;
+}
+static void con_s(const char *s)
+{
+    while (*s)
+        con_c(*s++);
+}
+static void con_u(uint32_t v)
+{
+    char b[10];
+    uint32_t n = 0;
+    do {
+        b[n++] = (char)('0' + v % 10u);
+        v /= 10u;
+    } while (v);
+    while (n)
+        con_c(b[--n]);
+}
+static void con_kv(const char *k, uint32_t v)
+{
+    con_c(' ');
+    con_s(k);
+    con_c('=');
+    con_u(v);
+}
+static void con_end(void)                          /* the line, whole or not at all */
+{
+    uint32_t w = co_w, i;
+    con_c('\r');
+    con_c('\n');
+    if (!cdc.dtr || CO_N - (w - co_r) < con_n) {
+        con_lost++;
+    } else {
+        for (i = 0; i < con_n; i++)
+            cdc_out[(w + i) % CO_N] = (uint8_t)con_buf[i];
+        RING_PUBLISH();
+        co_w = w + con_n;
+    }
+    con_n = 0;
+}
+static void con_begin(const char *what)
+{
+    con_n = 0;
+    con_u(fm1_ms / 1000u);
+    con_c('.');
+    con_c((char)('0' + fm1_ms / 100u % 10u));
+    con_c(' ');
+    con_s(what);
+}
+static void con_status(void)
+{
+    const mtv_ui_t *ui = mtv_synth_ui();
+    uint32_t us = perf.last / FM1_TICKS_PER_US, max_us = perf.max / FM1_TICKS_PER_US;
+    con_begin("stat");
+    con_kv("cpu%", (perf.avg_q8 + 128u) >> 8);
+    con_kv("pk%", perf.peak);
+    con_kv("us", us);
+    con_kv("max_us", max_us);
+    con_kv("budget_us", HALF_TICKS / FM1_TICKS_PER_US);
+    con_kv("late", perf.late);
+    con_kv("v", ui->voices_used);
+    con_kv("of", MTV_NVOICES);
+    con_kv("stolen", ui->voices_stolen);
+    con_kv("nodrop", ui->notes_dropped);
+    con_end();
+    con_begin("midi");
+    con_kv("usb", mm.msgs[MM_USB]);
+    con_kv("trs", mm.msgs[MM_TRS]);
+    con_kv("sysex", mm.sysex_frames);
+    con_kv("sx_drop", ui->sysex_dropped);
+    con_kv("cks_err", ui->checksum_errors);
+    con_kv("ring_drop", ui->midi_dropped);
+    con_kv("lost", mm.lost_short + mm.lost_sysex);
+    con_kv("trs_lost", trs_lost);
+    con_kv("holds", usb_holds);
+    con_kv("out_drop", out_dropped);
+    con_kv("con_lost", con_lost);
+    con_end();
+    if (MTV_PERF_CYCLES || MTV_UAC) {
+        con_begin("perf");
+        con_kv("cyc", perf.cyc_last);
+        con_kv("cyc_max", perf.cyc_max);
+        con_kv("mhz", perf.mhz);
+        con_kv("uac_us_x10", perf.uac_last * 10u / FM1_TICKS_PER_US);
+        con_kv("nested_us", perf.nested_last / FM1_TICKS_PER_US);
+        con_end();
+    }
+}
+static void con_event(const char *what, uint32_t v)
+{
+    con_begin(what);
+    con_kv("v", v);
+    con_end();
+}
+static void con_lcd(const char *line)
+{
+    uint32_t i;
+    con_begin("lcd \"");
+    for (i = 0; i < SCR_CHARS && line[i]; i++)
+        con_c(line[i] >= 32 && line[i] < 127 ? line[i] : '?');
+    con_c('"');
+    con_end();
+}
+static void con_poll(void)                         /* main loop */
+{
+    static uint32_t last_s, seen_sx, seen_cks, seen_drop, seen_steal;
+    static char seen_line[SCR_CHARS];
+    const mtv_ui_t *ui = mtv_synth_ui();
+    uint32_t i, diff = 0;
+    while (ci_r != ci_w) {
+        char c = (char)cdc_in[ci_r % CI_N];
+        ci_r++;
+        if (c == 'h') {
+            con_begin("keys: h help, p status, z zero maxima, u update mode (UBOOT)");
+            con_end();
+        } else if (c == 'p') {
+            con_status();
+        } else if (c == 'z') {
+            perf.max = 0;
+            perf.cyc_max = 0;
+        } else if (c == 'u') {
+            con_begin("UBOOT");
+            con_end();
+            fm1_delay_ms(30);
+            enter_uboot("console");
+        }
+    }
+    for (i = 0; i < SCR_CHARS; i++)
+        diff |= (uint32_t)(seen_line[i] != ui->line[i]);
+    if (diff) {
+        for (i = 0; i < SCR_CHARS; i++)
+            seen_line[i] = ui->line[i];
+        con_lcd(seen_line);
+    }
+    if (ui->sysex_dropped != seen_sx)
+        con_event("sysex_dropped", seen_sx = ui->sysex_dropped);
+    if (ui->checksum_errors != seen_cks)
+        con_event("checksum_errors", seen_cks = ui->checksum_errors);
+    if (ui->midi_dropped != seen_drop)
+        con_event("midi_ring_dropped", seen_drop = ui->midi_dropped);
+    if (ui->voices_stolen - seen_steal >= 16u)      /* (not each one: a busy song steals all the time) */
+        con_event("voices_stolen", seen_steal = ui->voices_stolen);
+    if (fm1_ms - last_s >= 1000u) {
+        last_s = fm1_ms;
+        con_status();
+    }
+}
+#define CON_EVENT(what, v) con_event(what, v)
+#else
+#define con_poll() ((void)0)
+#define CON_EVENT(what, v) ((void)0)
+#endif
+
 /* ------------------------------------------------------------ main loop --- */
 static keys_t keys;
 static uint8_t layout = MTV_CHAN_2_10;
@@ -529,6 +723,7 @@ static void app_main(void)
         fm1_wdt_feed();
         usb_retry(now);
         lcd_recover();
+        con_poll();
 
         /* the update paths, first and always */
         if (usb.uboot_req)                         /* SysEx F0 22 24 35 7D F7 */
@@ -536,7 +731,9 @@ static void app_main(void)
         ota_service();                             /* the installer's handshake (identity) */
         if (usb.ota_req) {                         /* SysEx F0 22 24 35 7F F7: the update itself */
             usb.ota_req = 0;
+            CON_EVENT("update_session", 0);
             update_session();
+            CON_EVENT("update_session_returned", 0);
             keys_panic(&keys);
             scr_main_begin(&lcd);
         }
@@ -554,7 +751,10 @@ static void app_main(void)
             keys_panic(&keys);                     /* every channel: no note outlives the move */
             layout = keys.layout;
             req_layout = layout;                   /* applied by the audio interrupt, before its next render */
+            CON_EVENT(layout ? "layout_1_8" : "layout_2_10", layout);
         }
+        if (ko.panic)
+            CON_EVENT("panic", 0);
         if (now - vol_t > 1500u)
             vol_known = 0;                         /* (afterwards the synth's own value: a SysEx may have set it) */
         if (ko.vol_step) {
@@ -563,6 +763,7 @@ static void app_main(void)
             vol_known = 1;
             vol_t = now;
             set_volume(vol_cur);
+            CON_EVENT("volume", vol_cur);
         }
 #if MTV_POT_VOLUME
         if (now - last_pot >= 40u) {               /* the MASTER knob: only when it moves */

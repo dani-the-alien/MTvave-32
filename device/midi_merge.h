@@ -45,6 +45,7 @@ typedef struct {
     uint32_t now_ms;
     /* counters (read anywhere) */
     uint32_t msgs[MM_NSRC];           /* whole messages passed, per source */
+    uint32_t sysex_frames;            /* SysEx passed whole (F0 .. F7) */
     uint32_t lost_short;              /* short messages lost: their source's queue was full */
     uint32_t lost_sysex;              /* SysEx dropped: another source's SysEx had the output */
     uint32_t filtered_sysex;          /* manufacturer 0x22 frames kept from the synth */

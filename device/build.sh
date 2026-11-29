@@ -5,8 +5,8 @@
 #
 #   JIELI_TOOLCHAIN=~/.jieli/toolchain AC79_SDK=~/.jieli/ac79-sdk device/build.sh
 #
-# Outputs in device/build/: mtvave32.bin (the app), loader/ota.bin (the BSP's update loader, wrapped),
-# mtvave32.fwsc (the installable package, when AC79_SDK has the three SDK files), mtvave32.map,
+# Outputs in device/build/: mtvave32-dev.bin (the app; mtvave32.bin with MTV_RELEASE=1), loader/ota.bin (the BSP's update loader, wrapped),
+# mtvave32-dev.fwsc (the installable package, when AC79_SDK has the three SDK files), mtvave32.map,
 # mtvave32.dis, sizes.txt and mul64.txt (device/tools/mul64_scan.py).
 #
 # Environment:
@@ -16,6 +16,8 @@
 #   BSP              felucca-bsp checkout (default: device/bsp, the submodule)
 #   MTV_NVOICES      polyphony (default: the core's, 16)
 #   MTV_PERF=1       also count CPU cycles per render (fm1_perf.h): the perf build, mtvave32-perf.*
+#   MTV_RELEASE=1    no USB serial console (the dev build has one: MTV_CONSOLE)
+#   MTV_UAC=1        also a USB sound card: the synth's output streamed to the computer
 #   MTV_DEFS         more -D flags for the device code (e.g. "-DMTV_LINE_MODE=1 -DMTV_POT_VOLUME=0")
 set -e
 TC="${JIELI_TOOLCHAIN:?JIELI_TOOLCHAIN must point at the JieLi Linux toolchain}"
@@ -28,7 +30,9 @@ ulimit -n 8192 2>/dev/null || true             # (the toolchain's README asks fo
 
 NAME=mtvave32
 DEFS="$MTV_DEFS"
-if [ "${MTV_PERF:-0}" = 1 ]; then NAME=mtvave32-perf; DEFS="$DEFS -DMTV_PERF_CYCLES=1"; fi
+if [ "${MTV_PERF:-0}" = 1 ]; then NAME=$NAME-perf; DEFS="$DEFS -DMTV_PERF_CYCLES=1"; fi
+if [ "${MTV_UAC:-0}" = 1 ]; then NAME=$NAME-uac; DEFS="$DEFS -DMTV_UAC=1"; fi
+if [ "${MTV_RELEASE:-0}" = 1 ]; then DEFS="$DEFS -DMTV_CONSOLE=0"; else NAME=$NAME-dev; fi
 [ -n "$MTV_NVOICES" ] && DEFS="$DEFS -DMTV_NVOICES=$MTV_NVOICES"
 O="$OUT/obj-$NAME"
 rm -rf "$O"; mkdir -p "$O" "$OUT"
@@ -67,6 +71,15 @@ $CC -Os $COMMON $DEFS -I"$BSP/chip" -I"$BSP/boards/fm1" $CORE_INC -I"$HERE" -c "
 python3 "$HERE/tools/mkimage.py" "$TC" "$OUT/$NAME.elf" "$OUT/$NAME.bin" --report "$OUT/sizes-$NAME.txt"
 python3 "$HERE/tools/mul64_scan.py" "$OUT/$NAME.dis" > "$OUT/mul64-$NAME.txt"
 tail -1 "$OUT/mul64-$NAME.txt"
+# Gate (felucca-bsp docs/CPU.md): our own code must not have inline 64-bit multiplies among 16-bit loads,
+# which can corrupt a register on this chip and crash it. Such a build is not safe to flash: refuse it.
+HAZ="$(awk 'NR > 1 && $1 > 0 && $4 ~ /^(mtv_|fm6_|mt32_|screen_|keys_|merge_|midi_merge|main$|audio_|ui_)/ { print $4 }' "$OUT/mul64-$NAME.txt")"
+if [ -n "$HAZ" ] && [ "${MTV_ALLOW_CPU_HAZARD:-0}" != 1 ]; then
+    echo "build.sh: NOT SAFE TO FLASH: 64-bit multiplies among 16-bit loads (bsp docs/CPU.md) in:" >&2
+    echo "$HAZ" | sed 's/^/    /' >&2
+    echo "build.sh: no package made (MTV_ALLOW_CPU_HAZARD=1 builds it anyway, for bench tests only)" >&2
+    exit 3
+fi
 
 # the update loader: the BSP's, unchanged, built as a RAM image and wrapped for the package
 L="$OUT/loader"

@@ -54,7 +54,7 @@ static struct {
     char line[SCR_CHARS];
     uint8_t segs[SCR_PARTS];
     char st[2][SCR_CHARS];
-    uint16_t st_col[2];
+    uint16_t st_col[2][SCR_CHARS];
 } shown;
 
 void scr_set_line_mode(int mode)
@@ -297,9 +297,10 @@ uint32_t scr_update(const scr_io_t *io, const scr_state_t *st, uint32_t budget)
         for (p = 0; p < SCR_PARTS; p++)
             shown.segs[p] = 0xFF;
         for (k = 0; k < 2u; k++) {
-            for (i = 0; i < SCR_CHARS; i++)
+            for (i = 0; i < SCR_CHARS; i++) {
                 shown.st[k][i] = 0;
-            shown.st_col[k] = 0;
+                shown.st_col[k][i] = 0;
+            }
         }
         shown.valid = 1;
     }
@@ -332,20 +333,15 @@ uint32_t scr_update(const scr_io_t *io, const scr_state_t *st, uint32_t budget)
     col[0] = st->countdown ? SCR_COL_WARN : SCR_COL_TEXT;
     col[1] = SCR_COL_TEXT;
     for (k = 0; k < 2u; k++) {
-        int recolor = shown.st_col[k] != col[k];
         for (i = 0; i < SCR_CHARS && used < budget; i++) {
-            if (!recolor && l[k][i] == shown.st[k][i])
+            uint16_t c = k == 1 && i == 19 && st->warn ? SCR_COL_WARN : col[k];
+            if (l[k][i] == shown.st[k][i] && c == shown.st_col[k][i])
                 continue;
-            txt_char(io, i * 12u, k ? ST_Y1 : ST_Y0, l[k][i], 2,
-                     k == 1 && i == 19 && st->warn ? SCR_COL_WARN : col[k], C_BG);
+            txt_char(io, i * 12u, k ? ST_Y1 : ST_Y0, l[k][i], 2, c, C_BG);
             shown.st[k][i] = l[k][i];
+            shown.st_col[k][i] = c;
             used++;
         }
-        if (i == SCR_CHARS)
-            shown.st_col[k] = col[k];
-        else if (recolor)
-            for (; i < SCR_CHARS; i++)
-                shown.st[k][i] = 0;   /* the rest still in the old colour: redraw them next time */
     }
     return used;
 }
