@@ -23,3 +23,10 @@ tools/gen_fm_tables.py (and so core/fm/mtv_fm_tables.h) carries msfa's measured 
 (numeric data from Source/msfa/lfo.cc, Copyright 2013 Google Inc., Apache-2.0).
 tests/fm_oracle.cpp builds against an unmodified msfa checkout supplied at test time; msfa itself is
 not part of this repository.
+
+------------------------------------------------------------------------------------------------
+core/src/mtv_drums.c -- the sampled rhythm sounds (data)
+CC0 1.0 (public domain dedication). Derived (trimmed, filtered, resampled to 32 kHz, mu-law encoded
+by tools/gen_drums.py) from recordings in VCSL, the Versilian Community Sample Library by Versilian
+Studios (Sam Gossner), https://github.com/sgossner/VCSL, itself released under CC0 1.0. Exact source
+files, processing and checksums: assets/drums/SOURCES.txt and assets/drums/manifest.txt.

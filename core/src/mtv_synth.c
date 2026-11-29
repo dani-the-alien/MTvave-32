@@ -657,6 +657,10 @@ static void mix_voice(const int32_t *vb, int32_t *mx, int32_t *snd, int32_t g, i
  * the MT-32's rhythm part; a sound struck again, or a hi-hat of the same choke group, fades the old one out
  * over PCM_FADE samples instead of cutting it (no click). */
 #define PCM_FADE 64u
+#ifndef MTV_PCM_SCALE
+#define MTV_PCM_SCALE 2048               /* int16 full scale = 2^26, four full FM carriers: the kit's kick then
+                                          * peaks near the FM pianos (the recordings are mastered with headroom) */
+#endif
 typedef struct {
     uint8_t on, drum, reverb, rh_level, rh_pan;
     uint16_t fade;                       /* > 0: fading out, samples left */
@@ -744,7 +748,7 @@ static void pcm_render(int32_t *mx, int32_t *snd, int32_t *vb)
                 s = s * (int32_t)v->fade / (int32_t)PCM_FADE;
                 v->fade--;
             }
-            vb[k] = s * 256;                     /* int16 full scale -> 2^23: half a full FM carrier */
+            vb[k] = s * MTV_PCM_SCALE;           /* int16 -> the FM voices' Q24 scale (|s| < 2^16: no wrap) */
             v->pos += v->inc;
         }
         g = part_gain_q15(MTV_RHYTHM_PART, v->rh_level);
