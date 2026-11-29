@@ -6,6 +6,6 @@
  * then the version, two digits each part: 0.1.0 -> 000100. Keep it at most 23 characters. */
 #ifndef MTV_VERSION_H
 #define MTV_VERSION_H
-#define MTV_VERSION "0.1.2"
+#define MTV_VERSION "1.0.0"
 #define MTV_FW_ID "FM-1_320000100"
 #endif

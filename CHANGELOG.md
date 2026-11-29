@@ -1,0 +1,37 @@
+# Changelog
+
+## 1.0.0 (2026-11-29)
+
+Functionally complete; in hardware testing and functional comparison. See README, Known limitations.
+
+- Profiling builds: `MTV_PROFILE=1` adds console `f` (render time by section) and `b` (on-device FM
+  bench); `MTV_HOT_RAM=1` runs the hot loops from RAM instead of XIP flash (`docs/profiling.md`).
+- Version 1.0.0 on the boot screen.
+
+## 0.1.2 (fw-test-3)
+
+- Sampled rhythm kit: 28 of the MT-32's 30 drum and percussion sounds are CC0 recordings (VCSL,
+  Versilian Studios), 32 kHz mu-law, in a pool of 8 voices of their own. Hi-hat choke, velocity,
+  per-key level/pan/reverb. The samba whistles and CM-32L effects stay FM.
+
+## 0.1.1 (fw-test-2)
+
+- Fix: power-on defaults overwrote programs 0 and 1 (the pianos: two octaves low, no reverb).
+- A reset clears the reverb.
+- Output about 2 dB lower after the master volume (the case buzzed at full volume).
+- Fuller FM snare, hi-hats, shakers, rim and clap.
+- `MTV_PANEL_BGR` option for panels with red and blue swapped.
+- `docs/hardware-tests.md`: expected vs observed for every MTVTEST test.
+
+## 0.1.0 (fw-test-1)
+
+First hardware build.
+
+- MT-32 MIDI/SysEx: parameter memory map, Roland DT1/RQ1 and checksums, display messages, 2–10 and
+  1–8 channel layouts, partial-reserve-style voice allocation, sustain, RPN bend range, reverb modes.
+- Six-operator FM engine (msfa via Felucca's integer C port), 128 FM preset stand-ins, LA → FM
+  translation of uploaded timbres.
+- FM-1 firmware on felucca-bsp: USB and TRS MIDI, back-pressure, the MT-32-style screen (AUTO line
+  layout), keys, USB serial console, optional USB audio, the update entry kept intact, a build gate
+  against the chip's 64-bit-multiply hazard.
+- MTVTEST.EXE (DOS test program), midi2wav, CI.
