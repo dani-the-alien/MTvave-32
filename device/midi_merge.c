@@ -154,6 +154,19 @@ void mm_poll(mm_t *m, uint32_t now_ms)
     }
 }
 
+void mm_lost(mm_t *m, int src)
+{
+    mm_src_t *s = &m->s[src];
+    if (s->sx == 2u) {
+        s->sx = 3;                    /* the rest of a cut SysEx is dropped (the synth drops what it had) */
+        release(m);
+    } else if (s->sx) {
+        s->sx = 3;
+    }
+    s->st = 0;
+    s->got = 0;
+}
+
 /* ------------------------------------------------------------ MIDI out --- */
 void mo_init(mo_pack_t *p)
 {

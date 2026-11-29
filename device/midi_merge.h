@@ -57,6 +57,7 @@ void mm_bytes(mm_t *m, int src, const uint8_t *b, uint32_t n, uint32_t now_ms);
 /* one USB-MIDI 1.0 event packet (as usb.c hands it: byte 0 cable/CIN in bits 3:0, then 3 MIDI bytes) */
 void mm_usb_packet(mm_t *m, uint32_t pkt, uint32_t now_ms);
 void mm_poll(mm_t *m, uint32_t now_ms);           /* timeouts; hands on what waited */
+void mm_lost(mm_t *m, int src);                   /* bytes of src were lost: resynchronise on its next status */
 static inline int mm_busy(const mm_t *m) { return m->owner >= 0; }
 static inline uint32_t mm_pending(const mm_t *m, int src) { return m->s[src].pn; }
 
