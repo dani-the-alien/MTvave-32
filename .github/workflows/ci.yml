@@ -26,3 +26,29 @@ jobs:
         run: make tools && python3 tools/audition.py --strict --out build/audition
       - name: DOS test program (host harness + log checker)
         run: make -C dos check
+
+  dos:
+    # MTVTEST.EXE: built with OpenWatcom v2, run in headless DOSBox, uploaded as an artifact
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install OpenWatcom v2 and DOSBox
+        run: |
+          curl -fsSL -o ow.tar.xz \
+            https://github.com/open-watcom/open-watcom-v2/releases/download/Current-build/ow-snapshot.tar.xz
+          sha256sum ow.tar.xz
+          mkdir "$RUNNER_TEMP/ow" && tar -xJf ow.tar.xz -C "$RUNNER_TEMP/ow" && rm ow.tar.xz
+          sudo apt-get update && sudo apt-get install -y dosbox
+      - name: Build MTVTEST.EXE
+        run: make -C dos WATCOM="$RUNNER_TEMP/ow" && sha256sum dos/build/MTVTEST.EXE
+      - name: Run it in headless DOSBox (dump logs vs host harness, emulated MPU, no-MPU error path)
+        run: make -C dos WATCOM="$RUNNER_TEMP/ow" dosbox-check
+      - name: Package
+        run: |
+          mkdir -p dist
+          cp dos/build/MTVTEST.EXE dos/README.md LICENSE dist/
+          (cd dist && sha256sum MTVTEST.EXE > MTVTEST.EXE.sha256)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MTVTEST-${{ github.sha }}
+          path: dist/

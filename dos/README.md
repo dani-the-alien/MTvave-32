@@ -1,5 +1,9 @@
 # MTVTEST: DOS test program for MTvave-32
 
+**Download:** every push builds `MTVTEST.EXE` in CI (OpenWatcom v2), runs it in headless DOSBox, and
+uploads it as the `MTVTEST-<commit>` artifact on the run's page under the repository's Actions tab
+(signed-in GitHub users can download artifacts). It is also what gets attached to `fw-test-*` releases.
+
 `MTVTEST.EXE` is a real-mode DOS program (8086 instructions, small model,
 about 35 KB) that drives an MT-32-compatible synth through an MPU-401 in
 UART mode. It runs in DOSBox, with the M-VAVE FM-1 running MTvave-32 as
