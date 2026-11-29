@@ -450,9 +450,9 @@ def drum(name, kind, **k):
         return Patch(name, 5, [c, m, OFF, OFF, OFF, OFF], fb=3,
                      peg=(88, 99, 99, 99, 50, 50, 50, 50 + k.get("drop", 22)))
     if kind == "snare":
-        b = Op(1, 90, (99, 60, 30, 60, 99, 0, 0, 0), kvs=3, rs=0)
+        b = Op(1, 95, (99, 60, 30, 60, 99, 0, 0, 0), kvs=3, rs=0)
         bm = Op(1.4, 60, (99, 70, 30, 60, 99, 0, 0, 0), kvs=3)
-        n = Op(5, 92, (99, 55 + 20 * k.get("short", 0), 30, 60, 99, 0, 0, 0), kvs=3)
+        n = Op(5, 99, (99, 50 + 20 * k.get("short", 0), 30, 60, 99, 0, 0, 0), kvs=3)
         nm = Op(13, 95, (99, 55, 30, 60, 99, 0, 0, 0), kvs=2)
         return Patch(name, 5, [b, bm, n, nm, OFF, OFF], fb=0,
                      peg=(90, 99, 99, 99, 50, 50, 50, 50 + k.get("drop", 8)))
@@ -461,10 +461,11 @@ def drum(name, kind, **k):
         m = Op(1, 55, (99, 60, 30, 55, 99, 0, 0, 0), kvs=4)
         return Patch(name, 5, [c, m, OFF, OFF, OFF, OFF], fb=2, peg=(70, 99, 99, 99, 50, 50, 50, 58))
     if kind in ("hat", "cymbal", "shaker"):
-        dec = {"hat": 70, "cymbal": 30, "shaker": 75}[kind] - 15 * k.get("open", 0)
-        c = Op(7.3, 92, (99, dec, 30, 60, 99, 0, 0, 0), kvs=3, rs=0)
+        dec = {"hat": 63, "cymbal": 30, "shaker": 68}[kind] - 15 * k.get("open", 0)
+        cl = 92 if kind == "cymbal" else 99          # cymbals ring long: keep them under the kick
+        c = Op(7.3, cl, (99, dec, 30, 60, 99, 0, 0, 0), kvs=3, rs=0)
         m = Op(11.1, 99, (99, dec, 30, 60, 99, 60, 0, 0), kvs=2)
-        c2 = Op(4.9, 80, (99, dec + 5, 30, 60, 99, 0, 0, 0), kvs=3, rs=0)
+        c2 = Op(4.9, cl - 4, (99, dec + 5, 30, 60, 99, 0, 0, 0), kvs=3, rs=0)
         m2 = Op(9.6, 95, (99, dec, 30, 60, 99, 60, 0, 0), kvs=2)
         c3 = Op(3.1, 70 if kind == "cymbal" else 0, (99, dec - 5, 30, 60, 99, 0, 0, 0), kvs=3)
         m3 = Op(8.7, 99, (99, dec, 30, 60, 99, 70, 0, 0), kvs=2)
@@ -479,7 +480,7 @@ def drum(name, kind, **k):
     if kind == "wood":        # rim, claves, woodblock, castanet-ish
         c = Op(1, 99, (99, 80, 30, 70, 99, 0, 0, 0), kvs=3, rs=0)
         m = Op(k.get("ratio", 2.7), 75, (99, 85, 30, 70, 99, 0, 0, 0), kvs=3)
-        n = Op(6, 70 * k.get("snap", 0.5), (99, 85, 30, 70, 99, 0, 0, 0), kvs=3)
+        n = Op(6, (80 + 19 * k.get("snap", 0.5)) if k.get("snap", 0.5) else 0, (99, 80, 30, 70, 99, 0, 0, 0), kvs=3)
         nm = Op(13, 90, (99, 85, 30, 70, 99, 0, 0, 0), kvs=2)
         return Patch(name, 5, [c, m, n, nm, OFF, OFF], fb=0)
     if kind == "skin":        # congas, bongos, timbales
