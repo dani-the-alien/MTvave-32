@@ -40,6 +40,7 @@ static int render(const uint8_t *timbre, int note, int on, int total)
     mtv_fm_voice_t v;
     int i, alive = 1;
     mtv_translate_timbre(timbre, patch);
+    memset(buf, 0, sizeof buf);          /* the tail past the last whole block too */
     memset(&v, 0, sizeof v);
     mtv_fm_voice_start(&v, patch, note, 100);
     for (i = 0; i + MTV_FM_BLOCK <= total; i += MTV_FM_BLOCK) {
@@ -161,7 +162,6 @@ int main(void)
     base_timbre(t);
     t[TC_MUTE] = 0;
     render(t, 60, SR / 2, SR);
-    printf("muted rms %.3g\n", rms(0, SR));
     CHECK(rms(0, SR) < 1e-6);
 
     /* four partials incl. PCM and ring structures: sane level, no overflow */
