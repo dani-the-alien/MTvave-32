@@ -5,10 +5,12 @@ running DOSBox (or a real DOS machine with an MPU-401 and a MIDI cable), pick th
 game's music device, and get that late-80s "bougie DOS gaming" sound from a little box on your
 desk, with game messages on its screen.
 
-> **Status: early development.** The synth core, FM engine, sound set and DOS test program run
-> and are tested on the host. The FM-1 firmware build has **not yet been flashed to a device**.
-> Don't flash anything from this repository yet unless you have a working recovery path
-> (a USB_KEY-capable dongle and a backup of your stock firmware).
+> **Status: 1.0, in testing.** Functionally complete and running on real FM-1 hardware: it boots,
+> plays MT-32 music from DOSBox over USB (including Sierra games with their own uploaded sounds and
+> screen messages), with a sampled drum kit, reverb, and the MT-32's display. It's still being
+> tested and compared against the real thing; see `docs/hardware-tests.md` for what has been
+> checked and **Known limitations** below. As with any custom firmware, keep a recovery path
+> (a USB_KEY-capable dongle and a backup of your stock firmware) before you flash.
 
 ## What it is (and isn't)
 
@@ -25,6 +27,23 @@ exact MT-32 sound, use [Munt](https://github.com/munt/munt) (built into DOSBox S
 own ROM dumps. Roland and MT-32 are trademarks of Roland Corporation; this project isn't
 affiliated with or endorsed by Roland, M-VAVE or JieLi.
 
+## Known limitations (1.0)
+
+- **It's an approximation.** The preset sounds are FM stand-ins, and custom sounds uploaded by
+  games are translated from LA synthesis to FM, so instruments differ from a real MT-32, sometimes a
+  lot. The drum kit is recorded (CC0) samples, close in spirit to the MT-32's own PCM drums.
+- **16 FM voices** (plus 8 drum voices). Busy game soundtracks use all 16 and reach about 80 % CPU;
+  extra notes steal older ones. Profiling and optimisation are ongoing (`docs/profiling.md`).
+- **The power-on part programs** and the CM-32L sound-effect key positions were set from memory of
+  the MT-32 rather than from Roland's documentation.
+- **Not yet checked on hardware:** MTVTEST tests 4, 5, 6, 8 and 9, the 3.5 mm TRS MIDI input,
+  RQ1 (parameter read-back), the USB audio option, and the labels of three buttons (volume −/+ and
+  display layout: FX, SEL and HOME are best guesses).
+- **On the FM-1's built-in speaker** the kick drum has little low end; use headphones or line out
+  for the full sound.
+- **No settings are saved**: the firmware never writes flash outside an update, so layout and
+  volume choices reset at power-on.
+
 ## Layout
 
 | Path | What |
@@ -37,6 +56,18 @@ affiliated with or endorsed by Roland, M-VAVE or JieLi.
 | `host/` | `midi2wav`: renders a MIDI file or a `MTVTEST` log through the synth on a PC |
 | `tools/` | Generators for the sound set and FM tables, and `audition.py` |
 | `tests/` | Host tests |
+
+## Downloads
+
+CI builds everything on every push; on a published GitHub release the files are attached to it:
+
+- **Firmware**: `mtvave32-<version>.fwsc` (release) and `mtvave32-<version>-dev.fwsc` (with the USB
+  serial console), with `Apache-2.0.txt` (each package holds three files from JieLi's AC79 SDK) and
+  `SHA256SUMS`. Install with felucca-bsp's `tools/fm1_install.py`.
+- **MTVTEST.EXE**, the DOS test program.
+
+Between releases, the latest builds are the `firmware-<commit>` and `MTVTEST-<commit>` artifacts of
+the newest run on the Actions tab (sign-in needed).
 
 ## Building and testing on a PC
 

@@ -3,6 +3,8 @@ name: ci
 on:
   push:
   pull_request:
+  release:
+    types: [published]
 jobs:
   host:
     runs-on: ubuntu-24.04
@@ -52,3 +54,80 @@ jobs:
         with:
           name: MTVTEST-${{ github.sha }}
           path: dist/
+
+  firmware:
+    # The FM-1 firmware packages (.fwsc), built with JieLi's pi32v2 toolchain (pinned by hash) and the three
+    # Apache-2.0 files of JieLi's AC79 SDK that the package carries (fetched and checked by get_sdk_min.sh)
+    runs-on: ubuntu-24.04
+    env:
+      JIELI_TOOLCHAIN_SHA256: a1545cddbc451a06bac43eb5cd96d831470c42a97c5c0b1f98879a20fc7647bd   # 20260730.1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - name: Cache the toolchain and SDK files
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.jieli
+          key: jieli-${{ env.JIELI_TOOLCHAIN_SHA256 }}-sdk-d179b448
+      - name: Fetch JieLi toolchain (pinned)
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/.jieli
+          curl -fsSL --retry 5 -o tc.tar.xz https://pkgman.jieliapp.com/s/linux-toolchain
+          echo "$JIELI_TOOLCHAIN_SHA256  tc.tar.xz" | sha256sum -c -
+          tar -xJf tc.tar.xz -C ~/.jieli && rm tc.tar.xz
+      - name: Fetch the AC79 SDK files (checked by hash)
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: device/tools/get_sdk_min.sh ~/.jieli/ac79-sdk
+      - name: Build (release and dev variants)
+        run: |
+          export JIELI_TOOLCHAIN="$(ls -d ~/.jieli/jieli-linux-toolchains-* | tail -1)" AC79_SDK=~/.jieli/ac79-sdk
+          MTV_RELEASE=1 device/build.sh
+          device/build.sh
+          ls -la device/build/*.fwsc
+      - name: Package
+        run: |
+          V=$(sed -n 's/^#define MTV_VERSION "\(.*\)"/\1/p' device/version.h)
+          mkdir -p fw
+          cp device/build/mtvave32.fwsc "fw/mtvave32-$V.fwsc"
+          cp device/build/mtvave32-dev.fwsc "fw/mtvave32-$V-dev.fwsc"
+          cp device/build/Apache-2.0.txt fw/
+          cp LICENSE fw/LICENSE-MTvave-32.txt
+          printf '%s\n' \
+            "mtvave32-$V.fwsc      release build (no USB serial console)" \
+            "mtvave32-$V-dev.fwsc  dev build (USB serial console for status and debugging)" \
+            "Install with felucca-bsp's tools/fm1_install.py; back to stock with M-VAVE's FM-1.fwsc." \
+            "Each package holds three files from JieLi's AC79 SDK (Apache-2.0): see Apache-2.0.txt." \
+            "Source: https://github.com/${{ github.repository }} at ${{ github.sha }}" > fw/README.txt
+          (cd fw && sha256sum *.fwsc > SHA256SUMS)
+          cat fw/SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firmware-${{ github.sha }}
+          path: fw/
+
+  release-assets:
+    # On a published GitHub release: attach the firmware and MTVTEST.EXE built from the release's commit
+    if: github.event_name == 'release'
+    needs: [firmware, dos]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: firmware-${{ github.sha }}
+          path: assets/
+      - uses: actions/download-artifact@v4
+        with:
+          name: MTVTEST-${{ github.sha }}
+          path: mtvtest/
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp mtvtest/MTVTEST.EXE assets/
+          (cd mtvtest && sha256sum MTVTEST.EXE) >> assets/SHA256SUMS
+          gh release upload "${{ github.event.release.tag_name }}" assets/* --clobber --repo "${{ github.repository }}"

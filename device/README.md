@@ -1,9 +1,9 @@
 # MTvave-32 on the M-VAVE FM-1
 
-> **Not yet run on hardware.** The CPU hazard from felucca-bsp's `docs/CPU.md` (inline 64-bit multiplies
-> among 16-bit loads) has been removed from our code, and `build.sh` refuses to package any build where it comes
-> back. Builds that are meant to be flashed for testing will be tagged `fw-test-*` in git. Don't flash any other
-> build, and don't flash at all without a working recovery path (USB_KEY dongle and a stock firmware backup).
+> **Running on hardware since fw-test-1** (v0.1.0) and 1.0 since v1.0.0. `build.sh` refuses to package
+> any build where our code has the CPU hazard from felucca-bsp's `docs/CPU.md` (inline 64-bit
+> multiplies among 16-bit loads). Keep a recovery path (USB_KEY dongle and a stock firmware backup)
+> before flashing custom firmware.
 
 
 The device layer: the MTvave-32 synth (`core/`) as firmware for the M-VAVE FM-1 (JieLi AC791N / WL82,
