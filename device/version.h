@@ -7,5 +7,5 @@
 #ifndef MTV_VERSION_H
 #define MTV_VERSION_H
 #define MTV_VERSION "1.0.0"
-#define MTV_FW_ID "FM-1_320000100"
+#define MTV_FW_ID "FM-1_320010000"
 #endif

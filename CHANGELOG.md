@@ -6,7 +6,8 @@ Functionally complete; in hardware testing and functional comparison. See README
 
 - Profiling builds: `MTV_PROFILE=1` adds console `f` (render time by section) and `b` (on-device FM
   bench); `MTV_HOT_RAM=1` runs the hot loops from RAM instead of XIP flash (`docs/profiling.md`).
-- Version 1.0.0 on the boot screen.
+- Version 1.0.0 on the boot screen and in the package identity, `FM-1_320010000` (earlier builds all
+  reported `FM-1_320000100`); build.sh now refuses a build whose identity doesn't match its version.
 - USB name "FM-1 MTvave-32" (was "MTvave-32"): felucca-bsp's installer and Felucca's tools find the
   device by "FM-1", so updates no longer need --port.
 - CI builds the firmware packages (.fwsc, release and dev) with the pinned JieLi toolchain and attaches
