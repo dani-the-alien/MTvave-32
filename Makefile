@@ -10,7 +10,7 @@ FM_SRC := core/fm/mtv_fm.c
 PATCH_SRC := core/src/mtv_patches.c
 
 .PHONY: all test clean
-all: $(BUILD)/synth_test $(BUILD)/fm_test $(BUILD)/midi2wav
+all: $(BUILD)/synth_test $(BUILD)/fm_test $(BUILD)/translate_test $(BUILD)/midi2wav
 
 $(BUILD):
 	mkdir -p $(BUILD)
@@ -40,3 +40,6 @@ tables:
 patches:
 	python3 tools/gen_patches.py
 tools: $(BUILD)/midi2wav
+
+$(BUILD)/translate_test: tests/translate_test.c core/src/mtv_translate.c $(FM_SRC) | $(BUILD)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -o $@ $^ -lm

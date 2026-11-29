@@ -105,7 +105,11 @@ static void build_stack(uint8_t *patch, uint32_t carrier_op, uint32_t mod_op, co
     int32_t cents = ((int32_t)p[WG_COARSE] - 36) * 100 + ((int32_t)p[WG_FINE] - 50);
     int32_t bright, envd;
 
-    if (!pi->on) {
+    if (!pi->on) {                       /* DX output level 0 isn't silent: zero the EG too */
+        for (i = 0; i < 4; i++) {
+            c[MTV_FM_OP_R1 + i] = m[MTV_FM_OP_R1 + i] = 99;
+            c[MTV_FM_OP_L1 + i] = m[MTV_FM_OP_L1 + i] = 0;
+        }
         c[MTV_FM_OP_OL] = 0;
         m[MTV_FM_OP_OL] = 0;
         return;
