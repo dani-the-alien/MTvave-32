@@ -581,8 +581,8 @@ static int32_t part_gain_q15(uint32_t p, const voice_t *v)
     g = g * pt->expression / 127u;
     g = g * mem.system[SYS_VOLUME] / 100u;
     if (p == MTV_RHYTHM_PART)
-        g = g * v->rh_level / 100u;
-    return (int32_t)(g * 32767u / 12700u);
+        g = g * v->rh_level / 50u;       /* +6 dB: one-carrier drums sit forward, as on an MT-32 */
+    return (int32_t)(g * 32767u / 12700u);   /* Q15; the rhythm part can reach 2.0 */
 }
 
 static void pan_gains(uint32_t p, const voice_t *v, int32_t g, int32_t *gl, int32_t *gr)
@@ -641,11 +641,13 @@ void mtv_synth_render(int16_t *out, uint32_t frames)
             g = part_gain_q15(v->part, v);
             pan_gains(v->part, v, g, &gl, &gr);
             for (k = 0; k < MTV_FM_BLOCK; k++) {
-                int32_t s = vbuf[k] >> 8;          /* Q24 -> ~Q16 */
-                mix[2 * k] += (s * gl) >> 15;
-                mix[2 * k + 1] += (s * gr) >> 15;
+                /* Q24 voice x Q15 gain -> ~Q16; 64-bit product: six carriers at full level
+                 * reach 2^26.6, which a 32-bit multiply would wrap */
+                int64_t s = vbuf[k];
+                mix[2 * k] += (int32_t)((s * gl) >> 23);
+                mix[2 * k + 1] += (int32_t)((s * gr) >> 23);
                 if (v->reverb)
-                    send[k] += (s * g) >> 15;
+                    send[k] += (int32_t)((s * g) >> 23);
             }
         }
         mtv_reverb_process(send, mix, MTV_FM_BLOCK);

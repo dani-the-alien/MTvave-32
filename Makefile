@@ -10,7 +10,7 @@ FM_SRC := core/fm/mtv_fm.c
 PATCH_SRC := core/src/mtv_patches.c
 
 .PHONY: all test clean
-all: $(BUILD)/synth_test
+all: $(BUILD)/synth_test $(BUILD)/fm_test $(BUILD)/midi2wav
 
 $(BUILD):
 	mkdir -p $(BUILD)
@@ -24,3 +24,19 @@ test: $(BUILD)/synth_test
 
 clean:
 	rm -rf $(BUILD)
+
+# real engine + real sounds (needs core/fm and core/src/mtv_patches.c)
+$(BUILD)/midi2wav: host/midi2wav.c $(CORE_SRC) $(FM_SRC) $(PATCH_SRC) | $(BUILD)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -o $@ $^ -lm
+
+$(BUILD)/fm_test: tests/fm_test.c $(FM_SRC) | $(BUILD)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -o $@ $^ -lm
+
+.PHONY: fm-test tables patches tools
+fm-test:
+	tests/build_fm.sh
+tables:
+	python3 tools/gen_fm_tables.py
+patches:
+	python3 tools/gen_patches.py
+tools: $(BUILD)/midi2wav
