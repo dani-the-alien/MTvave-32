@@ -5,8 +5,8 @@ CFLAGS ?= -std=c99 -O2 -g -Wall -Wextra -Wshadow -Wno-unused-parameter
 CPPFLAGS += -Icore/include -Icore/src -Icore/fm
 BUILD := build
 
-CORE_SRC := core/src/mtv_synth.c core/src/mt32_mem.c core/src/mtv_reverb.c core/src/mtv_translate.c
-FM_SRC := core/fm/mtv_fm.c
+CORE_SRC := core/src/mtv_synth.c core/src/mt32_mem.c core/src/mtv_reverb.c core/src/mtv_translate.c core/src/mtv_mul.c
+FM_SRC := core/fm/mtv_fm.c core/src/mtv_mul.c
 PATCH_SRC := core/src/mtv_patches.c
 
 .PHONY: all test clean
@@ -26,7 +26,7 @@ clean:
 	rm -rf $(BUILD)
 
 # real engine + real sounds (needs core/fm and core/src/mtv_patches.c)
-$(BUILD)/midi2wav: host/midi2wav.c $(CORE_SRC) $(FM_SRC) $(PATCH_SRC) | $(BUILD)
+$(BUILD)/midi2wav: host/midi2wav.c $(CORE_SRC) core/fm/mtv_fm.c $(PATCH_SRC) | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -o $@ $^ -lm
 
 $(BUILD)/fm_test: tests/fm_test.c $(FM_SRC) | $(BUILD)

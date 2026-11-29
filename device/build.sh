@@ -50,7 +50,7 @@ fi
 
 # the portable core: C99, newlib's headers for <string.h> (memcpy / memset come from the BSP's libc.c)
 for f in "$ROOT/core/src/mtv_synth.c" "$ROOT/core/src/mt32_mem.c" "$ROOT/core/src/mtv_reverb.c" \
-         "$ROOT/core/src/mtv_translate.c" "$ROOT/core/fm/mtv_fm.c" "$PATCHES"; do
+         "$ROOT/core/src/mtv_translate.c" "$ROOT/core/src/mtv_mul.c" "$ROOT/core/fm/mtv_fm.c" "$PATCHES"; do
     $CC -std=c99 -O2 $COMMON $DEFS -isystem "$TC/pi32v2/include" $CORE_INC -c "$f" -o "$O/$(basename "$f" .c).o"
 done
 # the device's portable parts
@@ -65,7 +65,7 @@ $CC -Os $COMMON $DEFS -I"$BSP/chip" -I"$BSP/boards/fm1" $CORE_INC -I"$HERE" -c "
 
 "$TC/pi32v2/bin/ld" --gc-sections -e _start -T "$HERE/app.ld" -Map "$OUT/$NAME.map" \
     "$O/crt0.o" "$O/vec.o" "$O/isr.o" "$O/main.o" "$O"/screen.o "$O"/midi_merge.o "$O"/keys.o \
-    "$O"/mtv_synth.o "$O"/mt32_mem.o "$O"/mtv_reverb.o "$O"/mtv_translate.o "$O"/mtv_fm.o \
+    "$O"/mtv_synth.o "$O"/mt32_mem.o "$O"/mtv_reverb.o "$O"/mtv_translate.o "$O"/mtv_mul.o "$O"/mtv_fm.o \
     "$O/$(basename "$PATCHES" .c).o" -o "$OUT/$NAME.elf"
 "$TC/common/bin/objdump" -d "$OUT/$NAME.elf" > "$OUT/$NAME.dis"
 python3 "$HERE/tools/mkimage.py" "$TC" "$OUT/$NAME.elf" "$OUT/$NAME.bin" --report "$OUT/sizes-$NAME.txt"

@@ -40,7 +40,7 @@ static uint32_t cents_to_ratio_q16(int32_t cents)
     while (cents >= 1200) { cents -= 1200; oct++; }
     semi = cents / 100;
     frac = cents % 100;
-    r = SEMI_Q16[semi] + (uint32_t)(((uint64_t)(SEMI_Q16[semi + 1] - SEMI_Q16[semi]) * (uint32_t)frac) / 100u);
+    r = SEMI_Q16[semi] + (SEMI_Q16[semi + 1] - SEMI_Q16[semi]) * (uint32_t)frac / 100u;   /* < 2^23 */
     return oct >= 0 ? r << oct : r >> -oct;
 }
 
@@ -55,9 +55,9 @@ static void best_ratio(uint32_t want_q16, uint8_t *coarse, uint8_t *fine)
     for (c = 0; c < 32; c++) {
         uint32_t base = c ? c * 65536u : 32768u;
         for (f = 0; f < 100; f++) {
-            uint32_t r = base + (uint32_t)(((uint64_t)base * f) / 100u), err;
+            uint32_t r = base + base * f / 100u, err;              /* base * f < 2^28 */
             err = r > want_q16 ? r - want_q16 : want_q16 - r;
-            err = (uint32_t)(((uint64_t)err << 16) / want_q16);   /* relative */
+            err = err >= (1u << 23) ? 0xFFFFFFFFu : (err << 8) / (want_q16 >> 8);   /* relative, Q16 */
             if (err < best_err) {
                 best_err = err;
                 *coarse = (uint8_t)c;

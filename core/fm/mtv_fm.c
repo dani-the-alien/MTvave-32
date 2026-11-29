@@ -40,6 +40,7 @@
 #include <stdint.h>
 #include <string.h>
 #include "../include/mtv_fm.h"
+#include "../include/mtv_mul.h"
 #include "mtv_fm_tables.h"
 
 #define FM6_N MTV_FM_BLOCK
@@ -97,7 +98,7 @@ void mtv_fm_init(uint32_t sample_rate)
     g_lfo_ratio = fm6_udiv64((uint64_t)4437500000u * FM6_N, fs);
     g_lfo_unit = ((uint32_t)FM6_N * 25190424u + fs / 2u) / fs;
     /* N * 2^24 / (21.3 * FS) + 0.5 = (N * 2^24 * 10 + 213 FS / 2) / (213 FS) */
-    g_penv_unit = (int32_t)fm6_udiv64(((uint64_t)FM6_N << 24) * 10u + (uint64_t)213u * fs / 2u, 213u * fs);
+    g_penv_unit = (int32_t)fm6_udiv64(((uint64_t)FM6_N << 24) * 10u + mtv_umul64(213u, fs) / 2u, 213u * fs);
     g_sr_mul = fm6_udiv64((uint64_t)44100u << 24, fs);
 }
 
@@ -106,7 +107,7 @@ void mtv_fm_init(uint32_t sample_rate)
 static inline uint32_t fm6_mant(int32_t x)
 {
     uint32_t f = (uint32_t)x & 0xFFFFFFu, k = f >> 14, a = MTV_FM_EXP2[k];
-    return (1u << 30) + a + (uint32_t)(((uint64_t)(MTV_FM_EXP2[k + 1u] - a) * (f & 0x3FFFu)) >> 14);
+    return (1u << 30) + a + mtv_umulshr(MTV_FM_EXP2[k + 1u] - a, f & 0x3FFFu, 14);
 }
 /* 2^(x / 2^24), Q24 (msfa Exp2::lookup) */
 static inline int32_t fm6_exp2(int32_t x)
@@ -119,7 +120,7 @@ static inline int32_t fm6_exp2(int32_t x)
 static inline int32_t fm6_freq(int32_t x)
 {
     int32_t i = x >> 24;
-    uint32_t q = (uint32_t)(((uint64_t)fm6_mant(x) * g_freq_r) >> 25);   /* 2^(i + 21) units */
+    uint32_t q = mtv_umulshr(fm6_mant(x), g_freq_r, 25);   /* 2^(i + 21) units */
     if (i < 0)
         return 0;
     return (int32_t)(q >> (21 - (i > 20 ? 20 : i)));
@@ -173,12 +174,12 @@ static void fm6_env_advance(fm6_env_t *e, const uint8_t *op, uint32_t ix)
         e->statc = sr < 77 ? FM6_STATICS[sr] : 20 * (99 - sr);
         if (sr < 77 && ix == 0u && op[FP_L1] == 0)
             e->statc /= 20;                     /* the attack is scaled faster */
-        e->statc = (int32_t)(((int64_t)e->statc * g_sr_mul) >> 24);
+        e->statc = mtv_smulshr(e->statc, (int32_t)g_sr_mul, 24);
     } else {
         e->statc = 0;
     }
     e->inc = (4 + (qrate & 3)) << (2 + FM6_LG_N + (qrate >> 2));
-    e->inc = (int32_t)(((int64_t)e->inc * g_sr_mul) >> 24);
+    e->inc = mtv_smulshr(e->inc, (int32_t)g_sr_mul, 24);
 }
 
 static void fm6_env_init(fm6_env_t *e, const uint8_t *op, int32_t outlevel, int32_t rate_scaling)
@@ -297,7 +298,7 @@ typedef struct {
 static void fm6_lfo_reset(fm6_lfo_t *l, const uint8_t *p)   /* msfa Lfo::reset; phase kept */
 {
     int32_t a = 99 - (int32_t)(p[FP_LFD] % 100u);
-    l->delta = (uint32_t)(((uint64_t)MTV_FM_LFO_HZ[p[FP_LFS] % 100u] * g_lfo_ratio) >> 24);
+    l->delta = mtv_umulshr(MTV_FM_LFO_HZ[p[FP_LFS] % 100u], g_lfo_ratio, 24);
     if (a == 99) {
         l->dinc = l->dinc2 = ~0u;
     } else {
@@ -385,10 +386,18 @@ typedef struct {                 /* msfa FmOpParams */
 
 #define FM6_THRESH 1120          /* msfa kLevelThresh: an operator below it on both block ends is skipped */
 
+/* (s * g) >> 15 for a Q15 sine (|s| <= 32767) and a gain 0 <= g < 2^28, with 32-bit multiplies only: no
+ * inline 64-bit multiply among the sine table's 16-bit loads (felucca-bsp docs/CPU.md). Equal to the
+ * 64-bit form within one unit of Q24. */
+static inline int32_t fm6_mulg(int32_t s, int32_t g)
+{
+    return ((s * (g >> 13)) >> 2) + ((s * (g & 8191)) >> 15);
+}
+
 #define FM6_OP_LOOP(PH, STORE)                                                  \
     for (i = 0; i < FM6_N; i++) {                                               \
         g += dg;                                                                \
-        out[i] STORE (int32_t)(((int64_t)fm6_sin(PH) * g) >> 15);               \
+        out[i] STORE fm6_mulg(fm6_sin(PH), g);                                  \
         phase = (int32_t)((uint32_t)phase + (uint32_t)freq);                    \
     }
 static FM6_NOINLINE void fm6_op_run(int32_t *out, const int32_t *in, int32_t phase, int32_t freq,
@@ -416,7 +425,7 @@ static FM6_NOINLINE void fm6_op_fb(int32_t *out, int32_t phase, int32_t freq, in
         int32_t s = (y0 + y) >> (shift + 1);
         g += dg;
         y0 = y;
-        y = (int32_t)(((int64_t)fm6_sin((int32_t)((uint32_t)phase + (uint32_t)s)) * g) >> 15);
+        y = fm6_mulg(fm6_sin((int32_t)((uint32_t)phase + (uint32_t)s)), g);
         out[i] = add ? out[i] + y : y;
         phase = (int32_t)((uint32_t)phase + (uint32_t)freq);
     }
@@ -602,18 +611,18 @@ int mtv_fm_voice_render(mtv_fm_voice_t *vv, const uint8_t *p, int32_t *out, int3
     wheel = (wheel * 99) / 100;                   /* wheel range 99 (msfa Controllers: cc * range / 100) */
 
     /* pitch: LFO depth (PMD, delayed; msfa Q32) + wheel (msfa ctrls->pitch_mod, not delayed) */
-    pmd_sum = (uint64_t)(((clamp99(p[FP_LPMD]) * 165u) >> 6) * (uint32_t)lfo_delay) + ((uint64_t)wheel << 25);
+    pmd_sum = mtv_umul64((clamp99(p[FP_LPMD]) * 165u) >> 6, (uint32_t)lfo_delay) + ((uint64_t)wheel << 25);
     pmd = pmd_sum > (255ull << 24) ? 255u << 24 : (uint32_t)pmd_sum;
     senslfo = FM6_PMS[p[FP_LPMS] & 7u] * (lfo_val - (1 << 23));
-    pmod = (int32_t)(((int64_t)pmd * senslfo) >> 39);
-    pmod = pmod < 0 ? -pmod : pmod;
-    pitch_base = (int32_t)(((int64_t)pitch * 22369621) >> 12);     /* 1/256 semitone -> Q24 log2 */
+    /* |pmd * senslfo| >> 39; senslfo = PMS (<= 255) x (+-2^23) stays within int32, so its magnitude fits */
+    pmod = (int32_t)(mtv_umul64(pmd, senslfo < 0 ? (uint32_t)-senslfo : (uint32_t)senslfo) >> 39);
+    pitch_base = mtv_smulshr(pitch, 22369621, 12);                  /* 1/256 semitone -> Q24 log2 */
     pitch_mod = fm6_penv_get(&n->penv, p) + (senslfo < 0 ? -pmod : pmod) + pitch_base;
 
     /* amplitude: AMD (delayed; Q24) + wheel (msfa ctrls->amp_mod: wheel << 17) */
     amd = ((((clamp99(p[FP_LAMD]) * 165u) >> 6) * (uint32_t)lfo_delay) >> 8) + ((uint32_t)wheel << 17);
     amd = amd > (255u << 16) ? 255u << 16 : amd;
-    amod = (uint32_t)(((uint64_t)amd * (uint32_t)((1 << 24) - lfo_val)) >> 24);
+    amod = mtv_umulshr(amd, (uint32_t)((1 << 24) - lfo_val), 24);
 
     for (k = 0; k < 6u; k++) {
         const uint8_t *op = p + k * FP_OP;
@@ -621,10 +630,10 @@ int mtv_fm_voice_render(mtv_fm_voice_t *vv, const uint8_t *p, int32_t *out, int3
         uint32_t ams = FM6_AMSENS[op[FP_AMS] & 3u];
         n->op[k].freq = fm6_freq(n->base[k] + ((op[FP_MODE] & 1u) ? pitch_base : pitch_mod));
         if (ams) {                                 /* msfa: pt = exp(sensamp / 262144 * 0.07 + 12.2) */
-            uint32_t sensamp = (uint32_t)(((uint64_t)amod * ams) >> 24);
-            int32_t lg = MTV_FM_AMS_C0 + (int32_t)(((uint64_t)sensamp * MTV_FM_AMS_K) >> 10);
+            uint32_t sensamp = mtv_umulshr(amod, ams, 24);
+            int32_t lg = MTV_FM_AMS_C0 + (int32_t)mtv_umulshr(sensamp, (uint32_t)MTV_FM_AMS_K, 10);
             uint32_t pt = fm6_mant(lg) >> (30 - (lg >> 24));
-            level -= (int32_t)(((uint64_t)(uint32_t)level * ((uint64_t)pt << 4)) >> 28);
+            level -= (int32_t)mtv_umulshr((uint32_t)level, pt, 24);   /* = (level * (pt << 4)) >> 28 */
         }
         n->op[k].level_in = level < 0 ? 0 : level > (17 << 24) ? 17 << 24 : level;
     }

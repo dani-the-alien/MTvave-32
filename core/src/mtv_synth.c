@@ -577,7 +577,7 @@ static int32_t part_gain_q15(uint32_t p, const voice_t *v)
 {
     const part_t *pt = &parts[p];
     uint32_t lvl = mem.patch_temp[p][PT_LEVEL];
-    uint64_t g = (uint64_t)lvl * pt->volume * pt->volume / 127u;   /* 0..12700 */
+    uint32_t g = lvl * pt->volume * pt->volume / 127u;   /* 0..12700: all of this fits 32 bits */
     g = g * pt->expression / 127u;
     g = g * mem.system[SYS_VOLUME] / 100u;
     if (p == MTV_RHYTHM_PART)
@@ -599,8 +599,8 @@ static void pan_gains(uint32_t p, const voice_t *v, int32_t g, int32_t *gl, int3
         int32_t l = 1024 - pos, r = pos;
         /* sin-ish: x(2-x) normalised so centre gives ~0.75 per side */
         int32_t sl = (l * (2048 - l)) >> 10, sr = (r * (2048 - r)) >> 10;   /* 0..1024 */
-        *gl = (int32_t)(((int64_t)g * sl) >> 10);
-        *gr = (int32_t)(((int64_t)g * sr) >> 10);
+        *gl = (g * sl) >> 10;                        /* g <= 65534, s <= 1024: 32 bits */
+        *gr = (g * sr) >> 10;
     }
 }
 
@@ -640,14 +640,21 @@ void mtv_synth_render(int16_t *out, uint32_t frames)
             }
             g = part_gain_q15(v->part, v);
             pan_gains(v->part, v, g, &gl, &gr);
+            /* Q24 voice x Q15 gain >> 23 -> ~Q16, with 32-bit multiplies only (no inline 64-bit
+             * multiply on the device: felucca-bsp docs/CPU.md). The voice is split hi/lo and the gains
+             * taken as Q14 so neither product can wrap: |hi| <= 2^16 after the clamp, gains < 2^15. */
+            gl >>= 1;
+            gr >>= 1;
+            g >>= 1;
             for (k = 0; k < MTV_FM_BLOCK; k++) {
-                /* Q24 voice x Q15 gain -> ~Q16; 64-bit product: six carriers at full level
-                 * reach 2^26.6, which a 32-bit multiply would wrap */
-                int64_t s = vbuf[k];
-                mix[2 * k] += (int32_t)((s * gl) >> 23);
-                mix[2 * k + 1] += (int32_t)((s * gr) >> 23);
+                int32_t s = vbuf[k], hi, lo;
+                s = s > (1 << 30) - 1 ? (1 << 30) - 1 : s < -(1 << 30) ? -(1 << 30) : s;
+                hi = s >> 14;
+                lo = s & 16383;
+                mix[2 * k] += ((hi * gl) >> 8) + ((lo * gl) >> 22);
+                mix[2 * k + 1] += ((hi * gr) >> 8) + ((lo * gr) >> 22);
                 if (v->reverb)
-                    send[k] += (int32_t)((s * g) >> 23);
+                    send[k] += ((hi * g) >> 8) + ((lo * g) >> 22);
             }
         }
         mtv_reverb_process(send, mix, MTV_FM_BLOCK);

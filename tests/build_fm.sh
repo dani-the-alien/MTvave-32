@@ -25,7 +25,7 @@ for c in gcc clang; do
     fi
 done
 
-$CC -std=c99 -O2 -Wall -Wextra -o "$BUILD/fm_test" "$ROOT/tests/fm_test.c" "$ROOT/core/fm/mtv_fm.c" -lm
+$CC -std=c99 -O2 -Wall -Wextra -o "$BUILD/fm_test" "$ROOT/tests/fm_test.c" "$ROOT/core/fm/mtv_fm.c" "$ROOT/core/src/mtv_mul.c" -lm
 "$BUILD/fm_test" "$OUT"
 
 if [ -n "$DEXED_MSFA" ]; then

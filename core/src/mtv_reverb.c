@@ -23,7 +23,7 @@ static uint32_t rate = 44100;
 
 static uint32_t scale(uint32_t n44, uint32_t pct)   /* a 44.1 kHz length, scaled by size and rate */
 {
-    uint32_t n = (uint32_t)(((uint64_t)n44 * pct / 100u) * rate / 44100u);
+    uint32_t n = (n44 * pct / 100u) * (rate / 100u) / 441u;    /* <= 1356 x 1920: 32 bits */
     return n < 4 ? 4 : n;
 }
 
