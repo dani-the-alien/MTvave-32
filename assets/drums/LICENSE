@@ -1,0 +1,11 @@
+The drum and percussion sample data in core/src/mtv_drums.c is derived from recordings in the
+Versilian Community Sample Library (VCSL) by Versilian Studios LLC (Sam Gossner),
+https://github.com/sgossner/VCSL, which are dedicated to the public domain under
+CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/).
+
+The processed sample data, the table in core/src/mtv_drums.c, and the files in this directory are
+likewise dedicated to the public domain under CC0 1.0 Universal (SPDX: CC0-1.0). The generator,
+tools/gen_drums.py, is our own code under the MIT licence (LICENSE at the repository root).
+
+Thanks to Versilian Studios for making VCSL freely available. Exact provenance (path and commit of
+every recording) is in SOURCES.txt; sha256 of each source file is in manifest.txt.

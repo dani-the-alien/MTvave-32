@@ -1,0 +1,132 @@
+VCSL sources for the MTvave-32 sampled rhythm sounds (core/src/mtv_drums.c)
+
+Repository: https://github.com/sgossner/VCSL
+Commit:     c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e
+Author:     Versilian Studios LLC (Sam Gossner) and contributors
+Licence:    CC0-1.0 (public domain dedication; VCSL LICENSE file at that commit)
+
+Every file below is used unmodified as input to tools/gen_drums.py, which trims, filters,
+resamples to 32 kHz and mu-law encodes it (see docs/drums.md). sha256 of each file is in
+manifest.txt. Fetch a file with:
+  git -C <VCSL clone> show c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e:"<path>" > "<name>.wav"
+or https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/<path>
+
+[kick] Membranophones/Struck Membranophones/Bass Drum 3 - Legacy/bdrum_muted_fff_rr1.wav
+    used by: 0 Acou BD (+0 st)
+    why:     muted concert bass drum, fff: the tightest, punchiest VCSL kick (-17 dB by 150 ms); 100/130/170 Hz
+    cap 0.35 s, chain: hp 55, peak 90 -2.0 0.8, peak 320 8.0 0.7, peak 750 4.0 1.0, peak 3000 8.0 0.7, sat 2.2
+
+[snare] Membranophones/Struck Membranophones/Snare Drum, Modern 1/Snare2_HitSN_v7_rr1_Mid.wav
+    used by: 1 Acou SD (+0 st)
+    why:     modern snare, snares on, velocity layer v7 (of v3..v9): balanced crack + body
+    cap 0.40 s, chain: hp 60, peak 4500 2.0 0.8, clip 2
+
+[esnare] Membranophones/Struck Membranophones/Legacy Snares/drum1/snare1_ff_rr1.wav
+    used by: 5 Elec SD (+0 st)
+    why:     older 24-bit snare, ff: brighter (3-8 kHz) and shorter decay than Acou SD
+    cap 0.30 s, chain: hp 120, peak 220 2.0 1.2, peak 5000 3.0 0.8, clip 3
+
+[tom] Membranophones/Struck Membranophones/Tom 1/Stick/TomH_HitS_v4_rr1_Mid.wav
+    used by: 2 Acou HiTom (+4 st), 3 AcouMidTom (+0 st), 4 AcouLowTom (-5 st)
+    why:     high tom, stick, layer 4: most 200-800 Hz presence of the tom takes; ~110 Hz
+    cap 0.50 s, chain: hp 50, peak 2500 3.0 0.8
+
+[chh] Idiophones/Struck Idiophones/Hi-Hat Cymbal/HiHat_HitC_v3_rr1_Mid.wav
+    used by: 6 Clsd HiHat (+0 st)
+    why:     stick on closed hat, layer 3 of 4
+    cap 0.15 s, chain: hp 300
+
+[ohh] Idiophones/Struck Idiophones/Hi-Hat Cymbal/HiHat_HitO_rr1_Mid.wav
+    used by: 7 OpenHiHat1 (+0 st)
+    why:     stick on open hat
+    cap 0.48 s, chain: hp 250
+
+[hoh] Idiophones/Struck Idiophones/Hi-Hat Cymbal/HiHat_HitLoose_rr1_Mid.wav
+    used by: 29 OpenHiHat2 (+0 st)
+    why:     'loose' (half-open) hat: shorter natural wash than the open hat
+    cap 0.35 s, chain: hp 250
+
+[crash] Idiophones/Struck Idiophones/Suspended Cymbal 1/susCymb1_hit_stick_f1.wav
+    used by: 8 Crash Cym (+0 st)
+    why:     suspended cymbal struck with a stick, f: closest VCSL match to a kit crash
+    cap 1.20 s, chain: hp 150, clip 5
+
+[ride] Idiophones/Struck Idiophones/Suspended Cymbal 2/susCymb2_hit_stick_mp1.wav
+    used by: 9 Ride Cym (+0 st)
+    why:     second suspended cymbal, stick, mp: pingy bow stroke (VCSL has no kit ride)
+    cap 0.70 s, chain: hp 200, peak 3000 2.0 0.7, clip 2
+
+[xstick] Membranophones/Struck Membranophones/Snare Drum, Modern 2/Snare3M_Xstick_v2_rr1_Mid.wav
+    used by: 10 Rim Shot (+0 st)
+    why:     cross-stick on a modern snare (the MT-32 'Rim Shot' is a side-stick click)
+    cap 0.18 s, chain: hp 150, clip 3
+
+[clap] Idiophones/Struck Idiophones/Claps/Clap_rr1.wav
+    used by: 11 Hand Clap (+0 st)
+    why:     group hand clap
+    cap 0.28 s, chain: hp 120, clip 4
+
+[cowbell] Idiophones/Struck Idiophones/Cowbells/Cowbell1_Hit_v3_rr1_Mid.wav
+    used by: 12 Cowbell (+0 st)
+    why:     cowbell, stick hit, layer 3
+    cap 0.25 s, chain: hp 250
+
+[mconga] Membranophones/Struck Membranophones/Conga/Quinto_HitFM1_v2_rr1_Sum.wav
+    used by: 13 Mt HiConga (+1 st)
+    why:     quinto, muted (finger-muted) stroke; low thump high-passed away
+    cap 0.15 s, chain: hp 160, peak 1500 3.0 0.8
+
+[conga] Membranophones/Struck Membranophones/Conga/Quinto_HitN_v3_rr1_Sum.wav
+    used by: 14 High Conga (+0 st), 15 Low Conga (-4 st)
+    why:     quinto open tone (~215 Hz); also Low Conga at -4 st
+    cap 0.28 s, chain: hp 80, peak 700 3.0 0.9, peak 2500 3.0 0.8
+
+[timbale] Membranophones/Struck Membranophones/Tom 1/TomH_rimS_v4_rr1_Mid.wav
+    used by: 16 Hi Timbale (+6 st), 17 LowTimbale (+2 st)
+    why:     rim shot on the high tom (no timbales in VCSL): metallic rim ring + head, pitched up
+    cap 0.28 s, chain: hp 180, clip 6
+
+[bongoh] Membranophones/Struck Membranophones/Bongos/BongoH_Hit1_v2_rr1_Mid.wav
+    used by: 18 High Bongo (+0 st)
+    why:     high bongo, open hit, layer 2 (~460 Hz)
+    cap 0.18 s, chain: hp 150
+
+[bongol] Membranophones/Struck Membranophones/Bongos/BongoL_Hit1_v2_rr1_Mid.wav
+    used by: 19 Low Bongo (+0 st)
+    why:     low bongo, open hit, layer 2 (~263 Hz)
+    cap 0.20 s, chain: hp 100
+
+[agogo] Idiophones/Struck Idiophones/Agogo Bells/Agogo_High_v2_rr1_Mid.wav
+    used by: 20 High Agogo (+0 st), 21 Low Agogo (-5 st)
+    why:     high agogo bell, layer 2 (~1.5 kHz); Low Agogo is the same hit at -5 st
+    cap 0.26 s, chain: hp 400
+
+[tamb] Idiophones/Struck Idiophones/Tambourine 2/Tamb2_Hit_v2_rr2_Mid.wav
+    used by: 22 Tambourine (+0 st)
+    why:     tambourine 2 hit, layer 2
+    cap 0.28 s, chain: hp 400
+
+[claves] Idiophones/Struck Idiophones/Claves/Claves2_Hit_v2_rr1_Mid.wav
+    used by: 23 Claves (+0 st)
+    why:     claves 2, layer 2 (~2.35 kHz)
+    cap 0.15 s, chain: hp 300
+
+[maracas] Idiophones/Struck Idiophones/Shaker, Large/LShaker_Hit_rr1_Mid.wav
+    used by: 24 Maracas (+0 st)
+    why:     large shaker, single hit (VCSL has no maracas)
+    cap 0.15 s, chain: hp 500
+
+[cabasa] Idiophones/Struck Idiophones/Cabasa/Cabasa1_Hit_rr1_Mid.wav
+    used by: 27 Cabasa (+0 st)
+    why:     cabasa hit
+    cap 0.18 s, chain: hp 500, clip 3
+
+[vslap] Idiophones/Struck Idiophones/Vibraslap/Legacy/vibraslap_rr1.wav
+    used by: 28 Quijada (+0 st)
+    why:     vibraslap (legacy set), first 0.4 s of the rattle
+    cap 0.40 s, chain: hp 300, clip 5
+
+Not sampled: 25 Smba Whis L, 26 Smba Whis S stay FM. VCSL has a ball whistle
+(Aerophones/Edge-blown Aerophones/Ball Whistle/Main_BallWhistle_{Long,Short}-001.wav) but its
+noise floor is only ~36 dB below the tone, an FM sine is a convincing whistle, and the ~15 KB
+is better spent on the cymbals within the 240 KiB budget.

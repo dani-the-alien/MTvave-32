@@ -18,6 +18,9 @@
 #ifndef MTV_NVOICES
 #define MTV_NVOICES 16                /* sounding FM voices shared by all parts (measure on device) */
 #endif
+#ifndef MTV_NPCM
+#define MTV_NPCM 8                    /* sampled drum voices, a pool of their own (mtv_drums.h) */
+#endif
 #define MTV_NPARTS 9                  /* parts 1..8 + rhythm (index 8) */
 #define MTV_RHYTHM_PART 8
 #define MTV_MIDI_RING 8192            /* bytes, power of two */

@@ -7,6 +7,7 @@
 #include "mt32_mem.h"
 #include "mtv_reverb.h"
 #include "mtv_translate.h"
+#include "mtv_drums.h"
 
 #define ROLAND_ID 0x41
 #define MODEL_MT32 0x16
@@ -113,6 +114,8 @@ static void reset_controllers(part_t *pt)
 }
 
 static void voice_free(voice_t *v) { v->on = 0; }
+static void pcm_on(uint32_t d, uint32_t vel, uint8_t level, uint8_t pan, uint8_t rev);
+static void pcm_init(void);
 
 static void voice_release(voice_t *v)
 {
@@ -224,6 +227,9 @@ static void note_on(uint32_t p, uint32_t key, uint32_t vel)
             mtv_translate_timbre(mem.timbres[t], tmp_patch);
             src = tmp_patch;
             fm_note = 60;
+        } else if (t - 64u < MTV_N_DRUMS && mtv_drum[t - 64u].length) {
+            pcm_on(t - 64u, vel, rh[RH_LEVEL], rh[RH_PAN], rh[RH_REVERB]);   /* a sampled drum */
+            return;
         } else {
             src = mtv_rhythm_patch[t - 64u];
             fm_note = mtv_rhythm_note[t - 64u];
@@ -534,6 +540,7 @@ void mtv_synth_reset(void)
     uint32_t p;
     mt32_mem_defaults(&mem);
     memset(voices, 0, sizeof voices);
+    pcm_init();
     for (p = 0; p < MTV_NPARTS; p++) {
         reset_controllers(&parts[p]);
         parts[p].activity = 0;
@@ -579,7 +586,7 @@ void mtv_synth_midi_in(const uint8_t *b, uint32_t n)
 uint32_t mtv_synth_midi_space(void) { return MTV_MIDI_RING - (ring_w - ring_r); }
 
 /* level 0..100 / 0..127 controls -> Q15 gain; a gentle curve like the MT-32's */
-static int32_t part_gain_q15(uint32_t p, const voice_t *v)
+static int32_t part_gain_q15(uint32_t p, uint32_t rh_level)
 {
     const part_t *pt = &parts[p];
     uint32_t lvl = mem.patch_temp[p][PT_LEVEL];
@@ -587,16 +594,16 @@ static int32_t part_gain_q15(uint32_t p, const voice_t *v)
     g = g * pt->expression / 127u;
     g = g * mem.system[SYS_VOLUME] / 100u;
     if (p == MTV_RHYTHM_PART)
-        g = g * v->rh_level / 50u;       /* +6 dB: one-carrier drums sit forward, as on an MT-32 */
+        g = g * rh_level / 50u;          /* +6 dB: one-carrier drums sit forward, as on an MT-32 */
     return (int32_t)(g * 32767u / 12700u);   /* Q15; the rhythm part can reach 2.0 */
 }
 
-static void pan_gains(uint32_t p, const voice_t *v, int32_t g, int32_t *gl, int32_t *gr)
+static void pan_gains(uint32_t p, uint32_t rh_pan, int32_t g, int32_t *gl, int32_t *gr)
 {
     /* position 0 (left) .. 1024 (right); constant-power-ish via a parabola */
     int32_t pos;
     if (p == MTV_RHYTHM_PART)
-        pos = v->rh_pan * 1024 / 14;
+        pos = (int32_t)rh_pan * 1024 / 14;
     else if (parts[p].pan_cc >= 0)
         pos = parts[p].pan_cc * 1024 / 127;
     else
@@ -622,6 +629,134 @@ static int32_t voice_pitch(const voice_t *v)   /* 1/256 semitone */
     return pitch;
 }
 
+
+/* add one voice's block (Q24, as the FM engine renders it) to the mix and the reverb send, scaled by the
+ * part gain g and its pan gains (Q15). 32-bit multiplies only (no inline 64-bit multiply on the device:
+ * felucca-bsp docs/CPU.md): the voice is split hi/lo and the gains taken as Q14 so no product can wrap */
+static void mix_voice(const int32_t *vb, int32_t *mx, int32_t *snd, int32_t g, int32_t gl, int32_t gr, int rev)
+{
+    uint32_t k;
+    gl >>= 1;
+    gr >>= 1;
+    g >>= 1;
+    for (k = 0; k < MTV_FM_BLOCK; k++) {
+        int32_t s = vb[k], hi, lo;
+        s = s > (1 << 30) - 1 ? (1 << 30) - 1 : s < -(1 << 30) ? -(1 << 30) : s;
+        hi = s >> 14;
+        lo = s & 16383;
+        mx[2 * k] += ((hi * gl) >> 8) + ((lo * gl) >> 22);
+        mx[2 * k + 1] += ((hi * gr) >> 8) + ((lo * gr) >> 22);
+        if (rev)
+            snd[k] += ((hi * g) >> 8) + ((lo * g) >> 22);
+    }
+}
+
+/* ------------------------------------------------------- sampled drums --- */
+/* The MT-32's drum and percussion sounds (rhythm sounds 0..29) as recorded one-shots (mtv_drums.h), in a
+ * pool of their own so drums never take FM voices from the music. One-shots: note-off is ignored, as on
+ * the MT-32's rhythm part; a sound struck again, or a hi-hat of the same choke group, fades the old one out
+ * over PCM_FADE samples instead of cutting it (no click). */
+#define PCM_FADE 64u
+#ifndef MTV_PCM_SCALE
+#define MTV_PCM_SCALE 2048               /* int16 full scale = 2^26, four full FM carriers: the kit's kick then
+                                          * peaks near the FM pianos (the recordings are mastered with headroom) */
+#endif
+typedef struct {
+    uint8_t on, drum, reverb, rh_level, rh_pan;
+    uint16_t fade;                       /* > 0: fading out, samples left */
+    uint32_t pos;                        /* Q16 sample position in the drum's data */
+    uint32_t inc;                        /* Q16 step per output sample */
+    int32_t amp;                         /* Q12: the drum's gain x the velocity curve */
+    uint32_t age;
+} pcm_voice_t;
+
+static pcm_voice_t pcm[MTV_NPCM];
+static int16_t ulaw[256];
+
+static void pcm_init(void)
+{
+    uint32_t i;
+    for (i = 0; i < 256; i++) {          /* G.711 mu-law decode */
+        uint32_t u = ~i & 0xFFu;
+        int32_t t = (int32_t)(((u & 0x0Fu) << 3) + 0x84u) << ((u & 0x70u) >> 4);
+        ulaw[i] = (int16_t)((u & 0x80u) ? 0x84 - t : t - 0x84);
+    }
+    memset(pcm, 0, sizeof pcm);
+}
+
+static void pcm_on(uint32_t d, uint32_t vel, uint8_t level, uint8_t pan, uint8_t rev)
+{
+    const mtv_drum_t *dr = &mtv_drum[d];
+    pcm_voice_t *v = 0, *oldest = 0;
+    uint32_t i, rate = dr->rate > 65535u ? 65535u : dr->rate;
+    for (i = 0; i < MTV_NPCM; i++) {     /* the same sound again, or its choke group: fade those out */
+        pcm_voice_t *o = &pcm[i];
+        if (o->on && !o->fade && (o->drum == d || (dr->choke && mtv_drum[o->drum].choke == dr->choke)))
+            o->fade = PCM_FADE;
+    }
+    for (i = 0; i < MTV_NPCM; i++) {
+        if (!pcm[i].on) {
+            v = &pcm[i];
+            break;
+        }
+        if (!oldest || (pcm[i].fade && !oldest->fade) ||
+            (!pcm[i].fade == !oldest->fade && pcm[i].age < oldest->age))
+            oldest = &pcm[i];
+    }
+    if (!v) {
+        v = oldest;
+        ui.voices_stolen++;
+    }
+    v->on = 1;
+    v->drum = (uint8_t)d;
+    v->reverb = rev;
+    v->rh_level = level;
+    v->rh_pan = pan;
+    v->fade = 0;
+    v->pos = 0;
+    v->inc = (uint32_t)(((rate << 12) / srate) << 4);   /* rate < 2^16: no overflow */
+    v->amp = (int32_t)((dr->gain * (vel * vel)) / (127u * 127u));
+    v->age = ++age_counter;
+    parts[MTV_RHYTHM_PART].activity = 255;
+}
+
+/* the drum voices' blocks into the mix; vb is scratch (MTV_FM_BLOCK) */
+static void pcm_render(int32_t *mx, int32_t *snd, int32_t *vb)
+{
+    uint32_t i, k;
+    for (i = 0; i < MTV_NPCM; i++) {
+        pcm_voice_t *v = &pcm[i];
+        const mtv_drum_t *dr = &mtv_drum[v->drum];
+        const uint8_t *d = mtv_drum_data + dr->start;
+        int32_t g, gl, gr;
+        if (!v->on)
+            continue;
+        for (k = 0; k < MTV_FM_BLOCK; k++) {
+            uint32_t n = v->pos >> 16, f = (v->pos & 0xFFFFu) >> 2;   /* Q14 fraction */
+            int32_t a, b, s;
+            if (n >= dr->length || (v->fade == 1)) {
+                v->on = 0;
+                for (; k < MTV_FM_BLOCK; k++)
+                    vb[k] = 0;
+                break;
+            }
+            a = ulaw[d[n]];
+            b = n + 1u < dr->length ? ulaw[d[n + 1u]] : 0;
+            s = a + (((b - a) * (int32_t)f) >> 14);
+            s = (s * v->amp) >> 12;              /* |s| < 2^16 */
+            if (v->fade) {
+                s = s * (int32_t)v->fade / (int32_t)PCM_FADE;
+                v->fade--;
+            }
+            vb[k] = s * MTV_PCM_SCALE;           /* int16 -> the FM voices' Q24 scale (|s| < 2^16: no wrap) */
+            v->pos += v->inc;
+        }
+        g = part_gain_q15(MTV_RHYTHM_PART, v->rh_level);
+        pan_gains(MTV_RHYTHM_PART, v->rh_pan, g, &gl, &gr);
+        mix_voice(vb, mx, snd, g, gl, gr, v->reverb);
+    }
+}
+
 void mtv_synth_render(int16_t *out, uint32_t frames)
 {
     static int32_t mix[2 * MTV_FM_BLOCK], send[MTV_FM_BLOCK], vbuf[MTV_FM_BLOCK];
@@ -644,25 +779,11 @@ void mtv_synth_render(int16_t *out, uint32_t frames)
                 voice_free(v);
                 continue;
             }
-            g = part_gain_q15(v->part, v);
-            pan_gains(v->part, v, g, &gl, &gr);
-            /* Q24 voice x Q15 gain >> 23 -> ~Q16, with 32-bit multiplies only (no inline 64-bit
-             * multiply on the device: felucca-bsp docs/CPU.md). The voice is split hi/lo and the gains
-             * taken as Q14 so neither product can wrap: |hi| <= 2^16 after the clamp, gains < 2^15. */
-            gl >>= 1;
-            gr >>= 1;
-            g >>= 1;
-            for (k = 0; k < MTV_FM_BLOCK; k++) {
-                int32_t s = vbuf[k], hi, lo;
-                s = s > (1 << 30) - 1 ? (1 << 30) - 1 : s < -(1 << 30) ? -(1 << 30) : s;
-                hi = s >> 14;
-                lo = s & 16383;
-                mix[2 * k] += ((hi * gl) >> 8) + ((lo * gl) >> 22);
-                mix[2 * k + 1] += ((hi * gr) >> 8) + ((lo * gr) >> 22);
-                if (v->reverb)
-                    send[k] += ((hi * g) >> 8) + ((lo * g) >> 22);
-            }
+            g = part_gain_q15(v->part, v->rh_level);
+            pan_gains(v->part, v->rh_pan, g, &gl, &gr);
+            mix_voice(vbuf, mix, send, g, gl, gr, v->reverb);
         }
+        pcm_render(mix, send, vbuf);
         mtv_reverb_process(send, mix, MTV_FM_BLOCK);
         for (k = 0; k < 2 * MTV_FM_BLOCK; k++) {
             int32_t s = ((mix[k] >> 3) * MTV_OUTPUT_GAIN_Q8) >> 8;   /* (|mix >> 3| < 2^23: no wrap) */
@@ -677,6 +798,9 @@ void mtv_synth_render(int16_t *out, uint32_t frames)
             if (voices[i].on && !voices[i].releasing)
                 parts[voices[i].part].activity = parts[voices[i].part].activity < 128 ? 128
                                                  : parts[voices[i].part].activity;
+        for (i = 0; i < MTV_NPCM; i++)
+            if (pcm[i].on && !pcm[i].fade && parts[MTV_RHYTHM_PART].activity < 128)
+                parts[MTV_RHYTHM_PART].activity = 128;
         for (i = 0; i < MTV_NPARTS; i++)
             ui.part_active[i] = parts[i].activity;
         ui.voices_used = (uint8_t)used;

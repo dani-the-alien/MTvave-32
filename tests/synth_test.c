@@ -180,8 +180,8 @@ static void test_timbre_upload(void)
 static void test_rhythm(void)
 {
     mtv_synth_reset(); run(1);
-    SEND(0x99, 36, 100);
-    CHECK(stub_log.last_name0 == (0x80 | ((36 - 24) % 30)));
+    SEND(0x99, 40, 100);                                 /* key 40 -> sound 16: FM in the stub kit */
+    CHECK(stub_log.last_name0 == (0x80 | ((40 - 24) % 30)));
     CHECK(stub_log.last_note == 60);
     /* remap key 36 to rhythm sound 5 with rhythm setup temp (03 01 10 + 4 * (36 - 24)) */
     {
@@ -355,6 +355,71 @@ static void test_reverb_reaches_output(void)
     CHECK(e7 > 1000.0);
 }
 
+
+static double block_energy(int blocks)
+{
+    double e = 0;
+    int b, i;
+    for (b = 0; b < blocks; b++) {
+        mtv_synth_render(audio, MTV_FM_BLOCK);
+        for (i = 0; i < 2 * MTV_FM_BLOCK; i++)
+            e += (double)audio[i] * audio[i];
+    }
+    return e;
+}
+
+static void test_sampled_drums(void)
+{
+    int starts;
+    /* key 36 -> rhythm sound 12 (stub map), which has a sample: plays from the drum pool, not FM */
+    mtv_synth_reset(); run(1);
+    {
+        uint8_t lvl0[11] = { 0xF0, 0x41, 0x10, 0x16, 0x12, 0x10, 0x00, 0x03, 0x00, 0, 0xF7 };
+        lvl0[9] = mt32_checksum(lvl0 + 5, 4);
+        send(lvl0, sizeof lvl0);                 /* reverb level 0: only the dry drum is heard */
+    }
+    starts = stub_log.starts;
+    SEND(0x99, 36, 127);
+    CHECK(stub_log.starts == starts);
+    CHECK(mtv_synth_ui()->voices_used == 0);    /* no FM voice taken */
+    CHECK(block_energy(4) > 1e6);
+    /* a one-shot: it ends by itself (400 samples at 32 kHz ~ 551 output samples) */
+    run(40);
+    CHECK(block_energy(4) == 0.0);
+    /* note-off is ignored */
+    SEND(0x99, 36, 127, 0x89, 36, 0);
+    CHECK(block_energy(4) > 1e6);
+    run(40);
+    /* a sound without a sample (key 38 -> 14) still plays FM */
+    SEND(0x99, 38, 100);
+    CHECK(stub_log.starts == starts + 1);
+    SEND(0x89, 38, 0, 0xB9, 123, 0);
+    run(10);
+    /* velocity scales the level */
+    {
+        double loud, soft;
+        SEND(0x99, 36, 127);
+        loud = block_energy(4);
+        run(40);
+        SEND(0x99, 36, 40);
+        soft = block_energy(4);
+        CHECK(soft < loud / 20.0);
+        run(40);
+    }
+    /* sixteen hits at once: the pool of eight steals, nothing breaks, all of it ends */
+    {
+        int i;
+        for (i = 0; i < 16; i++)
+            SEND(0x99, (uint8_t)(i % 2 ? 36 : 37), 100);
+        run(60);
+        CHECK(block_energy(4) == 0.0);
+    }
+    /* a reset silences the drums too */
+    SEND(0x99, 36, 127);
+    mtv_synth_reset();
+    CHECK(block_energy(2) == 0.0);
+}
+
 int main(void)
 {
     mtv_synth_init(44100);
@@ -372,6 +437,7 @@ int main(void)
     test_audio_sane();
     test_defaults_intact();
     test_reverb_reaches_output();
+    test_sampled_drums();
     printf("%d/%d checks passed\n", checks - fails, checks);
     return fails != 0;
 }
