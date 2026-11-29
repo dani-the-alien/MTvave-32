@@ -28,6 +28,10 @@
 #ifndef MTV_POT_VOLUME
 #define MTV_POT_VOLUME 1           /* 1: turning the MASTER knob sets the master volume */
 #endif
+#ifndef MTV_PANEL_BGR
+#define MTV_PANEL_BGR 0            /* 1: switch the panel to BGR order after the BSP's RGB set-up, for a unit whose
+                                    * red and blue come out swapped (not seen yet: on fw-test-1's unit RGB is right) */
+#endif
 #ifndef MTV_LINE_MODE
 #define MTV_LINE_MODE 2            /* power-on layout of the 20-character line (screen.h): 0 two rows of 10,
                                     * 1 one row of 20, 2 AUTO (word-wrapped 2 x 10, else 1 x 20) */
@@ -385,12 +389,25 @@ static int lcd_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint16
 }
 static const scr_io_t lcd = {lcd_fill, lcd_blit};
 
+
+/* the BSP's panel start-up, then the colour order this panel really has (MADCTL bit 3 = BGR) */
+static int lcd_init(void)
+{
+    int rc = fm1_lcd_init();
+#if MTV_PANEL_BGR
+    static const uint8_t madctl = 0x08;
+    if (!rc)
+        rc = fm1_lcd_command(0x36, &madctl, 1);
+#endif
+    return rc;
+}
+
 static void lcd_recover(void)                      /* a transfer timed out: the driver switched SPI1 off */
 {
     if (!lcd_err)
         return;
     lcd_err = 0;
-    fm1_lcd_init();
+    lcd_init();
     scr_main_begin(&lcd);
 }
 
@@ -691,7 +708,7 @@ static void app_main(void)
         if (flash_ok)
             ota_boot_cleanup();                    /* what an interrupted update left in the staging area */
     }
-    fm1_lcd_init();
+    lcd_init();
     fm1_lcd_backlight(1);                          /* (TIMER5 is not running yet: port A is ours) */
     if (fm1_crash.magic == FM1_CRASH_MAGIC && fm1_crash.early)
         str_cpy(note, "the last run crashed at start", sizeof note);
