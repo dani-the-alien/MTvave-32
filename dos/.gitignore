@@ -1,0 +1,7 @@
+# Build output (MTVTEST.EXE, objects, host test binary, logs) is never committed;
+# release binaries are attached to GitHub releases instead.
+build/
+*.obj
+*.OBJ
+*.err
+*.LOG

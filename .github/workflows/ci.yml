@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: MIT
+name: ci
+on:
+  push:
+  pull_request:
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install tools
+        run: sudo apt-get update && sudo apt-get install -y clang python3-numpy
+      - name: Generated files are up to date
+        run: |
+          python3 tools/gen_patches.py --out /tmp/mtv_patches.c
+          cmp /tmp/mtv_patches.c core/src/mtv_patches.c || { echo "run tools/gen_patches.py"; exit 1; }
+      - name: Synth layer tests (gcc, sanitizers)
+        run: make test CFLAGS="-std=c99 -O1 -g -Wall -Wextra -Werror -Wno-unused-parameter -fsanitize=address,undefined -fno-sanitize-recover=all"
+      - name: Synth layer tests (clang)
+        run: make clean && make test CC=clang CFLAGS="-std=c99 -O2 -Wall -Wextra -Werror -Wno-unused-parameter -Wno-gnu-designator"
+      - name: FM engine tests
+        run: tests/build_fm.sh
+      - name: Translation tests
+        run: make clean && make build/translate_test && build/translate_test
+      - name: Render tools and audition
+        run: make tools && python3 tools/audition.py --strict --out build/audition
+      - name: DOS test program (host harness + log checker)
+        run: make -C dos check
