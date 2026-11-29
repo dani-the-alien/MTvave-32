@@ -9,6 +9,31 @@
 #include "mtv_translate.h"
 #include "mtv_drums.h"
 
+#ifdef MTV_PROFILE
+#define PROF(s) mtv_profile_mark(s)
+#else
+#define PROF(s) ((void)0)
+#endif
+
+#ifdef MTV_HOT_RAM                       /* device option: the per-sample loops run from RAM, not XIP flash */
+#define MTV_HOT __attribute__((section(".ram_text"), noinline))
+/* code in RAM can't call into flash directly (the pi32v2's call range doesn't span the gap): what it calls
+ * is inlined into it */
+#define MTV_HOT_CALLEE static inline __attribute__((always_inline))
+#else
+#define MTV_HOT
+#define MTV_HOT_CALLEE static
+#endif
+
+#ifdef MTV_HOT_RAM
+/* a call between flash and RAM code goes through a pointer the compiler can't see through (felucca-bsp's FL_FAR):
+ * a direct call can't span the gap */
+static inline void *mtv_far(void *p) { void *volatile q = p; return q; }
+#define MTV_FAR(fn) ((__typeof__(&fn))mtv_far((void *)&fn))
+#else
+#define MTV_FAR(fn) fn
+#endif
+
 #define ROLAND_ID 0x41
 #define MODEL_MT32 0x16
 #define CMD_RQ1 0x11
@@ -586,7 +611,7 @@ void mtv_synth_midi_in(const uint8_t *b, uint32_t n)
 uint32_t mtv_synth_midi_space(void) { return MTV_MIDI_RING - (ring_w - ring_r); }
 
 /* level 0..100 / 0..127 controls -> Q15 gain; a gentle curve like the MT-32's */
-static int32_t part_gain_q15(uint32_t p, uint32_t rh_level)
+MTV_HOT_CALLEE int32_t part_gain_q15(uint32_t p, uint32_t rh_level)
 {
     const part_t *pt = &parts[p];
     uint32_t lvl = mem.patch_temp[p][PT_LEVEL];
@@ -598,7 +623,7 @@ static int32_t part_gain_q15(uint32_t p, uint32_t rh_level)
     return (int32_t)(g * 32767u / 12700u);   /* Q15; the rhythm part can reach 2.0 */
 }
 
-static void pan_gains(uint32_t p, uint32_t rh_pan, int32_t g, int32_t *gl, int32_t *gr)
+MTV_HOT_CALLEE void pan_gains(uint32_t p, uint32_t rh_pan, int32_t g, int32_t *gl, int32_t *gr)
 {
     /* position 0 (left) .. 1024 (right); constant-power-ish via a parabola */
     int32_t pos;
@@ -633,7 +658,7 @@ static int32_t voice_pitch(const voice_t *v)   /* 1/256 semitone */
 /* add one voice's block (Q24, as the FM engine renders it) to the mix and the reverb send, scaled by the
  * part gain g and its pan gains (Q15). 32-bit multiplies only (no inline 64-bit multiply on the device:
  * felucca-bsp docs/CPU.md): the voice is split hi/lo and the gains taken as Q14 so no product can wrap */
-static void mix_voice(const int32_t *vb, int32_t *mx, int32_t *snd, int32_t g, int32_t gl, int32_t gr, int rev)
+static MTV_HOT void mix_voice(const int32_t *vb, int32_t *mx, int32_t *snd, int32_t g, int32_t gl, int32_t gr, int rev)
 {
     uint32_t k;
     gl >>= 1;
@@ -721,7 +746,7 @@ static void pcm_on(uint32_t d, uint32_t vel, uint8_t level, uint8_t pan, uint8_t
 }
 
 /* the drum voices' blocks into the mix; vb is scratch (MTV_FM_BLOCK) */
-static void pcm_render(int32_t *mx, int32_t *snd, int32_t *vb)
+static MTV_HOT void pcm_render(int32_t *mx, int32_t *snd, int32_t *vb)
 {
     uint32_t i, k;
     for (i = 0; i < MTV_NPCM; i++) {
@@ -763,9 +788,11 @@ void mtv_synth_render(int16_t *out, uint32_t frames)
     uint32_t done = 0, i, k;
     while (done + MTV_FM_BLOCK <= frames) {
         uint32_t r = ring_r, w = ring_w, used = 0;
+        PROF(MTV_PROF_MIDI);
         while (r != w)
             parse_byte(ring[r++ & (MTV_MIDI_RING - 1u)]);
         ring_r = r;
+        PROF(MTV_PROF_FM);
         memset(mix, 0, sizeof mix);
         memset(send, 0, sizeof send);
         for (i = 0; i < MTV_NVOICES; i++) {
@@ -781,10 +808,13 @@ void mtv_synth_render(int16_t *out, uint32_t frames)
             }
             g = part_gain_q15(v->part, v->rh_level);
             pan_gains(v->part, v->rh_pan, g, &gl, &gr);
-            mix_voice(vbuf, mix, send, g, gl, gr, v->reverb);
+            MTV_FAR(mix_voice)(vbuf, mix, send, g, gl, gr, v->reverb);
         }
-        pcm_render(mix, send, vbuf);
-        mtv_reverb_process(send, mix, MTV_FM_BLOCK);
+        PROF(MTV_PROF_PCM);
+        MTV_FAR(pcm_render)(mix, send, vbuf);
+        PROF(MTV_PROF_REVERB);
+        MTV_FAR(mtv_reverb_process)(send, mix, MTV_FM_BLOCK);
+        PROF(MTV_PROF_OUT);
         for (k = 0; k < 2 * MTV_FM_BLOCK; k++) {
             int32_t s = ((mix[k] >> 3) * MTV_OUTPUT_GAIN_Q8) >> 8;   /* (|mix >> 3| < 2^23: no wrap) */
             /* soft knee above ~-6 dBFS so a full band doesn't hard-clip */
@@ -809,6 +839,7 @@ void mtv_synth_render(int16_t *out, uint32_t frames)
         disp_update();
         ui.gen++;
         done += MTV_FM_BLOCK;
+        PROF(MTV_PROF_IDLE);
     }
 }
 

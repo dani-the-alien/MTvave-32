@@ -18,6 +18,7 @@
 #   MTV_PERF=1       also count CPU cycles per render (fm1_perf.h): the perf build, mtvave32-perf.*
 #   MTV_RELEASE=1    no USB serial console (the dev build has one: MTV_CONSOLE)
 #   MTV_UAC=1        also a USB sound card: the synth's output streamed to the computer
+#   MTV_PROFILE=1    console f (render time by section) and b (FM bench): the profile build, mtvave32-prof.*
 #   MTV_DEFS         more -D flags for the device code (e.g. "-DMTV_LINE_MODE=1 -DMTV_POT_VOLUME=0")
 set -e
 TC="${JIELI_TOOLCHAIN:?JIELI_TOOLCHAIN must point at the JieLi Linux toolchain}"
@@ -32,6 +33,7 @@ NAME=mtvave32
 DEFS="$MTV_DEFS"
 if [ "${MTV_PERF:-0}" = 1 ]; then NAME=$NAME-perf; DEFS="$DEFS -DMTV_PERF_CYCLES=1"; fi
 if [ "${MTV_UAC:-0}" = 1 ]; then NAME=$NAME-uac; DEFS="$DEFS -DMTV_UAC=1"; fi
+if [ "${MTV_PROFILE:-0}" = 1 ]; then NAME=$NAME-prof; DEFS="$DEFS -DMTV_PROFILE=1"; fi
 if [ "${MTV_RELEASE:-0}" = 1 ]; then DEFS="$DEFS -DMTV_CONSOLE=0"; else NAME=$NAME-dev; fi
 [ -n "$MTV_NVOICES" ] && DEFS="$DEFS -DMTV_NVOICES=$MTV_NVOICES"
 O="$OUT/obj-$NAME"
