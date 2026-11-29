@@ -7,7 +7,7 @@ BUILD := build
 
 CORE_SRC := core/src/mtv_synth.c core/src/mt32_mem.c core/src/mtv_reverb.c core/src/mtv_translate.c core/src/mtv_mul.c
 FM_SRC := core/fm/mtv_fm.c core/src/mtv_mul.c
-PATCH_SRC := core/src/mtv_patches.c
+PATCH_SRC := core/src/mtv_patches.c core/src/mtv_drums.c
 
 .PHONY: all test clean
 all: $(BUILD)/synth_test $(BUILD)/fm_test $(BUILD)/translate_test $(BUILD)/midi2wav
@@ -16,7 +16,7 @@ $(BUILD):
 	mkdir -p $(BUILD)
 
 # synth layer against a stub FM engine and stub sounds: fast, deterministic
-$(BUILD)/synth_test: tests/synth_test.c tests/stub_fm.c tests/stub_patches.c $(CORE_SRC) | $(BUILD)
+$(BUILD)/synth_test: tests/synth_test.c tests/stub_fm.c tests/stub_patches.c tests/stub_drums.c $(CORE_SRC) | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -o $@ $^
 
 test: $(BUILD)/synth_test
