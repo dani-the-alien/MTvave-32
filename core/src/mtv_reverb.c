@@ -93,9 +93,9 @@ void mtv_reverb_set(int m, int time, int level)
     wet_q15 = level * 2400;                  /* 0 .. 0.51 */
 }
 
-static inline int16_t sat16(int32_t x) { return (int16_t)(x > 32767 ? 32767 : x < -32768 ? -32768 : x); }
+static inline __attribute__((always_inline)) int16_t sat16(int32_t x) { return (int16_t)(x > 32767 ? 32767 : x < -32768 ? -32768 : x); }
 
-static inline int32_t ap_run(allpass_t *a, int32_t x)
+static inline __attribute__((always_inline)) int32_t ap_run(allpass_t *a, int32_t x)
 {
     int32_t b = a->buf[a->pos], y = b - x;
     a->buf[a->pos] = sat16(x + (b >> 1));
@@ -103,6 +103,9 @@ static inline int32_t ap_run(allpass_t *a, int32_t x)
     return y;
 }
 
+#ifdef MTV_HOT_RAM
+__attribute__((section(".ram_text"), noinline))
+#endif
 void mtv_reverb_process(const int32_t *in, int32_t *lr, uint32_t n)
 {
     uint32_t i, k;

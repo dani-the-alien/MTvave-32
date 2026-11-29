@@ -59,6 +59,13 @@ void mtv_synth_render(int16_t *out, uint32_t frames);
 /* main-loop side */
 const mtv_ui_t *mtv_synth_ui(void);
 
+/* Profiling (built with MTV_PROFILE): mtv_synth_render calls mtv_profile_mark(section) as each part of a
+ * block begins; the platform defines it (a timer read) and adds up the time between marks. */
+enum { MTV_PROF_MIDI, MTV_PROF_FM, MTV_PROF_PCM, MTV_PROF_REVERB, MTV_PROF_OUT, MTV_PROF_IDLE, MTV_PROF_N };
+#ifdef MTV_PROFILE
+void mtv_profile_mark(int section);
+#endif
+
 /* RQ1 replies and anything else the module would send out (MIDI OUT). The device layer sets
  * this; NULL = discard. Called from the audio context. */
 typedef void (*mtv_midi_out_fn)(const uint8_t *bytes, uint32_t n);

@@ -91,8 +91,17 @@ static uint32_t fm6_udiv64(uint64_t n, uint32_t d)
     return q;
 }
 
+#ifdef MTV_HOT_RAM
+static int16_t fm6_sine[1025];             /* filled from MTV_FM_SINE by mtv_fm_init */
+#else
+#define fm6_sine MTV_FM_SINE
+#endif
+
 void mtv_fm_init(uint32_t sample_rate)
 {
+#ifdef MTV_HOT_RAM
+    memcpy(fm6_sine, MTV_FM_SINE, sizeof fm6_sine);
+#endif
     uint32_t fs = sample_rate < 8000u ? 8000u : sample_rate > 192000u ? 192000u : sample_rate;
     g_freq_r = fm6_udiv64((uint64_t)1 << 40, fs);
     g_lfo_ratio = fm6_udiv64((uint64_t)4437500000u * FM6_N, fs);
@@ -126,9 +135,10 @@ static inline int32_t fm6_freq(int32_t x)
     return (int32_t)(q >> (21 - (i > 20 ? 20 : i)));
 }
 /* sine of a Q24 phase (one cycle = 2^24), Q15 */
-static inline int32_t fm6_sin(int32_t ph)
+
+static inline __attribute__((always_inline)) int32_t fm6_sin(int32_t ph)
 {
-    const int16_t *s = &MTV_FM_SINE[((uint32_t)ph >> 14) & 1023u];
+    const int16_t *s = &fm6_sine[((uint32_t)ph >> 14) & 1023u];
     return s[0] + (((s[1] - s[0]) * (int32_t)(ph & 0x3FFF)) >> 14);
 }
 
@@ -389,7 +399,7 @@ typedef struct {                 /* msfa FmOpParams */
 /* (s * g) >> 15 for a Q15 sine (|s| <= 32767) and a gain 0 <= g < 2^28, with 32-bit multiplies only: no
  * inline 64-bit multiply among the sine table's 16-bit loads (felucca-bsp docs/CPU.md). Equal to the
  * 64-bit form within one unit of Q24. */
-static inline int32_t fm6_mulg(int32_t s, int32_t g)
+static inline __attribute__((always_inline)) int32_t fm6_mulg(int32_t s, int32_t g)
 {
     return ((s * (g >> 13)) >> 2) + ((s * (g & 8191)) >> 15);
 }
@@ -400,7 +410,22 @@ static inline int32_t fm6_mulg(int32_t s, int32_t g)
         out[i] STORE fm6_mulg(fm6_sin(PH), g);                                  \
         phase = (int32_t)((uint32_t)phase + (uint32_t)freq);                    \
     }
-static FM6_NOINLINE void fm6_op_run(int32_t *out, const int32_t *in, int32_t phase, int32_t freq,
+/* MTV_HOT_RAM (a device build option): the inner loops run from RAM, and the sine table is read from RAM, instead
+ * of from XIP flash through its cache */
+#ifdef MTV_HOT_RAM
+/* a call between flash and RAM code goes through a pointer the compiler can't see through (felucca-bsp's FL_FAR):
+ * a direct call can't span the gap */
+static inline void *fm6_far(void *p) { void *volatile q = p; return q; }
+#define FM6_FAR(fn) ((__typeof__(&fn))fm6_far((void *)&fn))
+#else
+#define FM6_FAR(fn) fn
+#endif
+#ifdef MTV_HOT_RAM
+#define FM6_HOT __attribute__((section(".ram_text"), noinline))
+#else
+#define FM6_HOT FM6_NOINLINE
+#endif
+static FM6_HOT void fm6_op_run(int32_t *out, const int32_t *in, int32_t phase, int32_t freq,
                                     int32_t g1, int32_t g2, int add)
 {
     int32_t dg = (g2 - g1 + (FM6_N >> 1)) >> FM6_LG_N, g = g1;
@@ -416,7 +441,7 @@ static FM6_NOINLINE void fm6_op_run(int32_t *out, const int32_t *in, int32_t pha
 }
 
 /* the operator with feedback (fb: its last two outputs) */
-static FM6_NOINLINE void fm6_op_fb(int32_t *out, int32_t phase, int32_t freq, int32_t g1, int32_t g2,
+static FM6_HOT void fm6_op_fb(int32_t *out, int32_t phase, int32_t freq, int32_t g1, int32_t g2,
                                    int32_t *fb, int32_t shift, int add)
 {
     int32_t dg = (g2 - g1 + (FM6_N >> 1)) >> FM6_LG_N, g = g1, y0 = fb[0], y = fb[1];
@@ -436,7 +461,7 @@ static FM6_NOINLINE void fm6_op_fb(int32_t *out, int32_t phase, int32_t freq, in
 /* msfa FmCore::render. Unlike msfa, out starts empty: the first carrier sounding writes it, the next
  * ones add. Returns 0 when none sounded (out untouched). The buses are static: one renderer at a time. */
 static int32_t fm6_bus[2][FM6_N];
-static int fm6_core_render(int32_t *out, fm6_op_t *op, uint32_t alg, int32_t *fb, int32_t fb_shift)
+static int fm6_core_render_(int32_t *out, fm6_op_t *op, uint32_t alg, int32_t *fb, int32_t fb_shift)
 {
     const uint8_t *a = FM6_ALG[alg & 31u];
     uint8_t has[3] = {0, 0, 0};
@@ -452,11 +477,11 @@ static int fm6_core_render(int32_t *out, fm6_op_t *op, uint32_t alg, int32_t *fb
                 add = 0;
             if (inbus == 0u || !has[inbus]) {
                 if ((f & 0xc0u) == 0xc0u && fb_shift < 16)
-                    fm6_op_fb(o, op[k].phase, op[k].freq, g1, g2, fb, fb_shift, add);
+                    FM6_FAR(fm6_op_fb)(o, op[k].phase, op[k].freq, g1, g2, fb, fb_shift, add);
                 else
-                    fm6_op_run(o, 0, op[k].phase, op[k].freq, g1, g2, add);
+                    FM6_FAR(fm6_op_run)(o, 0, op[k].phase, op[k].freq, g1, g2, add);
             } else {
-                fm6_op_run(o, fm6_bus[inbus - 1u], op[k].phase, op[k].freq, g1, g2, add);
+                FM6_FAR(fm6_op_run)(o, fm6_bus[inbus - 1u], op[k].phase, op[k].freq, g1, g2, add);
             }
             has[outbus] = 1;
         } else if (!add) {
@@ -638,7 +663,7 @@ int mtv_fm_voice_render(mtv_fm_voice_t *vv, const uint8_t *p, int32_t *out, int3
         n->op[k].level_in = level < 0 ? 0 : level > (17 << 24) ? 17 << 24 : level;
     }
     n->car = (uint8_t)car;
-    if (fm6_core_render(out, n->op, alg, n->fb, fbv ? 8 - (int32_t)fbv : 16)) {
+    if (FM6_FAR(fm6_core_render_)(out, n->op, alg, n->fb, fbv ? 8 - (int32_t)fbv : 16)) {
         for (k = 0; k < (uint32_t)FM6_N; k++)
             out[k] >>= 1;                          /* msfa's scale / 2: one full carrier ~ 2^24 */
     } else {

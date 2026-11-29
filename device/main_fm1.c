@@ -84,6 +84,7 @@ _Static_assert(OTA_AREA == 0xE0000u && OTA_AREA_LEN == 0x5000u, "FM1_FLASH_WRITE
 
 /* ------------------------------------------------------------- ours --- */
 #include "mtv_synth.h"
+#include "mtv_patches.h"
 #include "mtv_device_api.h"
 #include "midi_merge.h"
 #include "keys.h"
@@ -127,6 +128,22 @@ static volatile struct {
     uint32_t nested_last;         /* ticks TIMER5 spent nested in the last render (the UAC's packets among them) */
 } perf;
 
+#ifdef MTV_PROFILE
+/* where the render time goes (MTV_PROFILE builds): mtv_synth_render marks each section of each block */
+static struct {
+    uint32_t acc[MTV_PROF_N];     /* ticks per section since the last report */
+    uint32_t t, cur, halves, voice_blocks;
+} prof;
+void mtv_profile_mark(int section)
+{
+    uint32_t t = fm1_ticks();
+    if (prof.cur < MTV_PROF_N)
+        prof.acc[prof.cur] += t - prof.t;
+    prof.t = t;
+    prof.cur = (uint32_t)section;
+}
+#endif
+
 void fm1_alnk0_irq(void)                           /* via isr_alnk0 (chip/fm1_isr.S) */
 {
     uint8_t p;
@@ -145,7 +162,15 @@ void fm1_alnk0_irq(void)                           /* via isr_alnk0 (chip/fm1_is
 #if MTV_UAC
         uac_render_start();                        /* (is a host recording? room in usb.c's ring?) */
 #endif
+#ifdef MTV_PROFILE
+        prof.cur = MTV_PROF_N;                     /* nothing counted until the first mark */
+#endif
         mtv_synth_render(rbuf, HALF_FRAMES);
+#ifdef MTV_PROFILE
+        prof.cur = MTV_PROF_N;                     /* (the time after the last block's IDLE mark: not ours) */
+        prof.halves++;
+        prof.voice_blocks += mtv_synth_ui()->voices_used * (HALF_FRAMES / MTV_FM_BLOCK);
+#endif
         for (i = 0; i < HALF_WORDS; i++)
             o[i] = (int32_t)rbuf[i] * 256;         /* PCM16 -> the DMA's Q23 in 32 bits */
         fm1_audio_ack_half();
@@ -617,6 +642,74 @@ static void con_lcd(const char *line)
     con_c('"');
     con_end();
 }
+#ifdef MTV_PROFILE
+#define PROF_HELP ", f profile, b bench"
+/* 'f': microseconds per audio half (256 frames, 5.8 ms) by section, averaged since the last 'f', and the
+ * FM render's cost per voice-block (32 samples) */
+static void prof_report(void)
+{
+    static const char *const NAME[MTV_PROF_N] = {"midi", "fm", "pcm", "reverb", "out", "idle"};
+    uint32_t a[MTV_PROF_N], h, vb, k, f = irq_save();
+    for (k = 0; k < MTV_PROF_N; k++) {
+        a[k] = prof.acc[k];
+        prof.acc[k] = 0;
+    }
+    h = prof.halves;
+    vb = prof.voice_blocks;
+    prof.halves = prof.voice_blocks = 0;
+    irq_restore(f);
+    con_begin("profile");
+    con_kv("halves", h);
+    if (h) {
+        for (k = 0; k < MTV_PROF_N; k++)
+            con_kv(NAME[k], a[k] / h / FM1_TICKS_PER_US);              /* us per half */
+        con_kv("fm_per_voiceblock_us_x10", vb ? a[MTV_PROF_FM] * 10u / vb / FM1_TICKS_PER_US : 0u);
+        con_kv("half_budget_us", HALF_TICKS / FM1_TICKS_PER_US);
+    }
+    con_end();
+}
+
+/* 'b': the FM engine alone, outside the audio interrupt: four voices of a preset each, 20 blocks at a time
+ * with interrupts off (the engine is not re-entrant; the audio may skip a half meanwhile), the best of ten.
+ * Prints microseconds per voice-block x 10 per algorithm. */
+static void bench(void)
+{
+    static mtv_fm_voice_t bv[4];
+    static int32_t bb[MTV_FM_BLOCK];
+    static const struct { uint8_t prog; const char *name; } B[] = {
+        {0, "bench_alg5_piano"}, {9, "bench_alg32_organ"}, {24, "bench_alg2_brass"}, {48, "bench_alg5_strings"},
+    };
+    static const uint8_t NOTE[4] = {48, 55, 60, 64};
+    uint32_t b, v, rep, blk;
+    for (b = 0; b < sizeof B / sizeof B[0]; b++) {
+        const uint8_t *p = mtv_preset_patch[B[b].prog];
+        uint32_t best = 0xFFFFFFFFu;
+        for (rep = 0; rep < 10u; rep++) {
+            uint32_t f = irq_save(), t0;
+            if (rep == 0)
+                for (v = 0; v < 4u; v++) {
+                    memset(&bv[v], 0, sizeof bv[v]);
+                    mtv_fm_voice_start(&bv[v], p, NOTE[v], 100);
+                }
+            t0 = fm1_ticks();
+            for (blk = 0; blk < 20u; blk++)
+                for (v = 0; v < 4u; v++)
+                    mtv_fm_voice_render(&bv[v], p, bb, 0, 0);
+            t0 = fm1_ticks() - t0;
+            irq_restore(f);
+            if (t0 < best)
+                best = t0;
+            fm1_wdt_feed();
+        }
+        con_begin(B[b].name);
+        con_kv("us_per_voiceblock_x10", best * 10u / 80u / FM1_TICKS_PER_US);
+        con_end();
+    }
+}
+#else
+#define PROF_HELP ""
+#endif
+
 static void con_poll(void)                         /* main loop */
 {
     static uint32_t last_s, seen_sx, seen_cks, seen_drop, seen_steal;
@@ -627,12 +720,19 @@ static void con_poll(void)                         /* main loop */
         char c = (char)cdc_in[ci_r % CI_N];
         ci_r++;
         if (c == 'h') {
-            con_begin("keys: h help, p status, z zero maxima, l display layout, u update mode (UBOOT)");
+            con_begin("keys: h help, p status, z zero maxima, l display layout, u update mode (UBOOT)"
+                      PROF_HELP);
             con_end();
         } else if (c == 'p') {
             con_status();
         } else if (c == 'l') {
             display_cycle();
+#ifdef MTV_PROFILE
+        } else if (c == 'f') {
+            prof_report();
+        } else if (c == 'b') {
+            bench();
+#endif
         } else if (c == 'z') {
             perf.max = 0;
             perf.cyc_max = 0;
