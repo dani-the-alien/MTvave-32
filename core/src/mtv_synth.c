@@ -547,6 +547,7 @@ void mtv_synth_reset(void)
     disp_mode = 0;
     mtv_synth_set_channel_layout(chan_layout);
     apply_system();
+    mtv_reverb_clear();                  /* a reset is silence: no echo of what played before */
 }
 
 void mtv_synth_set_channel_layout(int layout)
