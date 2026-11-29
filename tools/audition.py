@@ -82,6 +82,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out")
     ap.add_argument("--only")
+    ap.add_argument("--strict", action="store_true", help="exit 1 if any sound is silent or clips")
     args = ap.parse_args()
     if not os.path.exists(M2W):
         sys.exit("build/midi2wav missing: run make tools")
@@ -123,6 +124,7 @@ def main():
     med = np.median(lv) if len(lv) else -30
     print("%-5s %-11s %7s %7s %6s %7s  flags" % ("id", "name", "peak", "rms", "len", "bright"))
     nflag = 0
+    bad = 0
     for rid, nm, peak, rms, length, cen in rows:
         flags = []
         if nm == "-":
@@ -137,9 +139,12 @@ def main():
             if db(rms) > med + 9:
                 flags.append("loud")
         nflag += bool(flags)
+        bad += any(f in ("SILENT", "CLIP?") for f in flags)
         print("%-5s %-11s %6.1fdB %6.1fdB %5.2fs %6.0fHz  %s" % (rid, nm, db(peak), db(rms), length, cen,
                                                                 ",".join(flags)))
     print("median rms %.1f dB; %d flagged; wavs in %s" % (med, nflag, tmpdir))
+    if args.strict and bad:
+        sys.exit("%d sounds silent or clipping" % bad)
 
 
 def parse_names():
