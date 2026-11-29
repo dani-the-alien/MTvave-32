@@ -57,6 +57,18 @@ affiliated with or endorsed by Roland, M-VAVE or JieLi.
 | `tools/` | Generators for the sound set and FM tables, and `audition.py` |
 | `tests/` | Host tests |
 
+## Downloads
+
+CI builds everything on every push; on a published GitHub release the files are attached to it:
+
+- **Firmware**: `mtvave32-<version>.fwsc` (release) and `mtvave32-<version>-dev.fwsc` (with the USB
+  serial console), with `Apache-2.0.txt` (each package holds three files from JieLi's AC79 SDK) and
+  `SHA256SUMS`. Install with felucca-bsp's `tools/fm1_install.py`.
+- **MTVTEST.EXE**, the DOS test program.
+
+Between releases, the latest builds are the `firmware-<commit>` and `MTVTEST-<commit>` artifacts of
+the newest run on the Actions tab (sign-in needed).
+
 ## Building and testing on a PC
 
 ```bash

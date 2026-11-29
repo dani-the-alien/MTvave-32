@@ -7,6 +7,8 @@ Functionally complete; in hardware testing and functional comparison. See README
 - Profiling builds: `MTV_PROFILE=1` adds console `f` (render time by section) and `b` (on-device FM
   bench); `MTV_HOT_RAM=1` runs the hot loops from RAM instead of XIP flash (`docs/profiling.md`).
 - Version 1.0.0 on the boot screen.
+- CI builds the firmware packages (.fwsc, release and dev) with the pinned JieLi toolchain and attaches
+  them, with MTVTEST.EXE, to published GitHub releases.
 
 ## 0.1.2 (fw-test-3)
 
