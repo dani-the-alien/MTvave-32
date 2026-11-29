@@ -1,9 +1,9 @@
 # MTvave-32 on the M-VAVE FM-1
 
-> **NOT YET SAFE TO FLASH.** The FM engine and mixer still contain the CPU hazard described in
-> felucca-bsp's `docs/CPU.md` (inline 64-bit multiplies among 16-bit loads), which can crash this chip.
-> `build.sh` refuses to make a package while that pattern is present in our code. Flash-ready builds
-> will be tagged `fw-test-*` in git; don't flash anything else.
+> **Not yet run on hardware.** The CPU hazard from felucca-bsp's `docs/CPU.md` (inline 64-bit multiplies
+> among 16-bit loads) has been removed from our code, and `build.sh` refuses to package any build where it comes
+> back. Builds that are meant to be flashed for testing will be tagged `fw-test-*` in git. Don't flash any other
+> build, and don't flash at all without a working recovery path (USB_KEY dongle and a stock firmware backup).
 
 
 The device layer: the MTvave-32 synth (`core/`) as firmware for the M-VAVE FM-1 (JieLi AC791N / WL82,
