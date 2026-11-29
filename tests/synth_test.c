@@ -307,6 +307,54 @@ static void test_audio_sane(void)
     CHECK(peak > 1000 && peak < 32767);
 }
 
+
+static void test_defaults_intact(void)
+{
+    /* regression (fw-test-1, test 7): default_timbre() cleared 256 bytes in each 246-byte timbre temp
+     * slot, spilling into patch memory and zeroing programs 0 and 1 (key shift -24, no reverb) */
+    uint32_t i;
+    mtv_synth_reset(); run(1);
+    for (i = 0; i < 128; i++) {
+        CHECK(MEM->patches[i][PAT_TGROUP] == i / 64 && MEM->patches[i][PAT_TNUM] == i % 64);
+        CHECK(MEM->patches[i][PAT_KEYSHIFT] == 24 && MEM->patches[i][PAT_FINE] == 50);
+        CHECK(MEM->patches[i][PAT_BENDER] == 12 && MEM->patches[i][PAT_REVERB] == 1);
+    }
+    SEND(0xC1, 0, 0x91, 60, 100);
+    CHECK(stub_log.last_note == 60 && stub_log.last_name0 == 0);
+    CHECK(stub_log.last_pitch == 0);
+    SEND(0xB1, 123, 0);
+    run(8);
+}
+
+static double tail_energy(int level)
+{
+    /* the reverb's tail after a short note: level 0 must be silent, 7 clearly not */
+    uint8_t m[11] = { 0xF0, 0x41, 0x10, 0x16, 0x12, 0x10, 0x00, 0x03, 0, 0, 0xF7 };
+    double e = 0;
+    int b, i;
+    mtv_synth_reset(); run(1);
+    m[8] = (uint8_t)level;
+    m[9] = mt32_checksum(m + 5, 4);
+    send(m, sizeof m);
+    SEND(0xC1, 0, 0x91, 60, 100);
+    run(20);
+    SEND(0x81, 60, 0);
+    run(10);                                     /* the stub voice dies 4 blocks after release */
+    for (b = 0; b < 100; b++) {
+        mtv_synth_render(audio, MTV_FM_BLOCK);
+        for (i = 0; i < 2 * MTV_FM_BLOCK; i++)
+            e += (double)audio[i] * audio[i];
+    }
+    return e;
+}
+
+static void test_reverb_reaches_output(void)
+{
+    double e0 = tail_energy(0), e7 = tail_energy(7);
+    CHECK(e0 == 0.0);
+    CHECK(e7 > 1000.0);
+}
+
 int main(void)
 {
     mtv_synth_init(44100);
@@ -322,6 +370,8 @@ int main(void)
     test_rq1();
     test_robustness();
     test_audio_sane();
+    test_defaults_intact();
+    test_reverb_reaches_output();
     printf("%d/%d checks passed\n", checks - fails, checks);
     return fails != 0;
 }

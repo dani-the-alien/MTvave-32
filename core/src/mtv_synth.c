@@ -13,6 +13,11 @@
 #define CMD_RQ1 0x11
 #define CMD_DT1 0x12
 
+#ifndef MTV_OUTPUT_GAIN_Q8
+#define MTV_OUTPUT_GAIN_Q8 205       /* the whole output x 0.8 (about -2 dB), after the MT-32's master volume: on
+                                      * the FM-1 at full volume the old level made the case buzz (fw-test-1) */
+#endif
+
 /* ------------------------------------------------------------------ state --- */
 typedef struct {
     uint8_t patch[MTV_FM_PATCH_SIZE];   /* this part's sound (preset copy or translated timbre) */
@@ -542,6 +547,7 @@ void mtv_synth_reset(void)
     disp_mode = 0;
     mtv_synth_set_channel_layout(chan_layout);
     apply_system();
+    mtv_reverb_clear();                  /* a reset is silence: no echo of what played before */
 }
 
 void mtv_synth_set_channel_layout(int layout)
@@ -659,7 +665,7 @@ void mtv_synth_render(int16_t *out, uint32_t frames)
         }
         mtv_reverb_process(send, mix, MTV_FM_BLOCK);
         for (k = 0; k < 2 * MTV_FM_BLOCK; k++) {
-            int32_t s = mix[k] >> 3;
+            int32_t s = ((mix[k] >> 3) * MTV_OUTPUT_GAIN_Q8) >> 8;   /* (|mix >> 3| < 2^23: no wrap) */
             /* soft knee above ~-6 dBFS so a full band doesn't hard-clip */
             if (s > 16384) s = 16384 + ((s - 16384) >> 2);
             if (s < -16384) s = -16384 + ((s + 16384) >> 2);

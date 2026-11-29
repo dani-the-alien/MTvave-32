@@ -61,6 +61,14 @@ static void build(int m)
     damp_q15 = m == 2 ? 4000 : m == 0 ? 12000 : 9000;     /* plate is bright, room dark */
 }
 
+void mtv_reverb_clear(void)
+{
+    uint32_t k;
+    memset(pool, 0, sizeof pool);
+    for (k = 0; k < 4; k++)
+        comb[k].store = 0;
+}
+
 void mtv_reverb_init(uint32_t sample_rate)
 {
     rate = sample_rate;

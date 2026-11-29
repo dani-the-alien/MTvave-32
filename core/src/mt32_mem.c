@@ -40,11 +40,11 @@ uint8_t mt32_checksum(const uint8_t *b, uint32_t n)
     return (uint8_t)((128u - (s & 127u)) & 127u);
 }
 
-static void default_timbre(uint8_t *t)
+static void default_timbre(uint8_t *t, uint32_t size)   /* size: the slot's bytes (temp 246, memory 256) */
 {
     static const char nm[10] = { 'I','n','i','t',' ','T','o','n','e',' ' };
     uint8_t *p = t + MT32_TIMBRE_COMMON;
-    memset(t, 0, MT32_TIMBRE_STRIDE);
+    memset(t, 0, size);
     memcpy(t + TC_NAME, nm, 10);
     t[TC_STRUCT12] = 0;
     t[TC_STRUCT34] = 0;
@@ -96,9 +96,9 @@ void mt32_mem_defaults(mt32_mem_t *m)
     for (i = 0; i < MT32_RHYTHM_KEYS; i++)
         memcpy(m->rhythm[i], mtv_rhythm_default_setup[i], MT32_RHYTHM_SIZE);
     for (i = 0; i < 8; i++)
-        default_timbre(m->timbre_temp[i]);  /* parts start on presets; this is just filler */
+        default_timbre(m->timbre_temp[i], MT32_TIMBRE_SIZE);   /* parts start on presets: filler */
     for (i = 0; i < 64; i++)
-        default_timbre(m->timbres[i]);
+        default_timbre(m->timbres[i], MT32_TIMBRE_STRIDE);
     m->system[SYS_TUNE] = 74;
     m->system[SYS_REV_MODE] = 0;
     m->system[SYS_REV_TIME] = 5;
