@@ -373,6 +373,51 @@ int main(int argc, char **argv)
     shot(dir, "message_1x20");
     scr_set_line_mode(SCR_LINE_2X10);
 
+    /* AUTO: word-wrapped into two centred rows of 10 when it fits, else the single row */
+    {
+        static const struct { const char *in, *out; int mode; } T[] = {
+            {"  Insert disk 2     ", "  Insert    disk 2  ", SCR_LINE_2X10},
+            {"Space Quest III     ", "  Space   Quest III ", SCR_LINE_2X10},
+            {"12345678R |vol:100  ", "12345678R  |vol:100 ", SCR_LINE_2X10},
+            {"     Hello          ", "  Hello             ", SCR_LINE_2X10},
+            {"Insert Buckazoids!  ", "Insert Buckazoids!  ", SCR_LINE_1X20},   /* "Buckazoids!" is 11 */
+            {"Exc. Checksum error ", "Exc. Checksum error ", SCR_LINE_1X20},
+            {"ABCDEFGHIJKLMNOPQRST", "ABCDEFGHIJKLMNOPQRST", SCR_LINE_1X20},
+            {"a b c d e f g h i j ", "a b c d e f g h i j ", SCR_LINE_2X10},   /* 9 + 9 */
+            {"ab cd ef gh ij kl mn", "ab cd ef gh ij kl mn", SCR_LINE_1X20},   /* 8 + 11 or 11 + 8 */
+            {"                    ", "                    ", SCR_LINE_2X10},
+        };
+        char out[SCR_CHARS + 1];
+        for (i = 0; i < sizeof T / sizeof T[0]; i++) {
+            int m = scr_arrange_line(SCR_LINE_AUTO, T[i].in, out);
+            out[SCR_CHARS] = 0;
+            if (m != T[i].mode || (T[i].out[SCR_CHARS] == 0 && memcmp(out, T[i].out, SCR_CHARS)))
+                printf("auto layout: [%s] -> [%s] mode %d\n", T[i].in, out, m);
+            CHECK(m == T[i].mode);
+            CHECK(T[i].out[SCR_CHARS] != 0 || !memcmp(out, T[i].out, SCR_CHARS));
+        }
+        /* the fixed modes pass the text through */
+        CHECK(scr_arrange_line(SCR_LINE_2X10, "Insert Buckazoids!  ", out) == SCR_LINE_2X10 &&
+              !memcmp(out, "Insert Buckazoids!  ", SCR_CHARS));
+        CHECK(scr_arrange_line(SCR_LINE_1X20, "  Insert disk 2     ", out) == SCR_LINE_1X20 &&
+              !memcmp(out, "  Insert disk 2     ", SCR_CHARS));
+    }
+    scr_set_line_mode(SCR_LINE_AUTO);
+    set_line(&st, "  Insert disk 2");
+    scr_main_begin(&io);
+    draw_all(&st);
+    shot(dir, "auto_wrapped");
+    set_line(&st, "Insert Buckazoids!");          /* the same screen switching layout mid-run */
+    draw_all(&st);
+    shot(dir, "auto_single");
+    {
+        static uint16_t ref[SCR_W * SCR_H];
+        memcpy(ref, fb, sizeof fb);
+        scr_main_begin(&io);
+        draw_all(&st);
+        CHECK(!memcmp(ref, fb, sizeof fb));       /* a layout switch leaves no stale dots */
+    }
+
     scr_message(&io, "UPDATING", "LOADER", 60, SCR_COL_OK);
     shot(dir, "update");
 

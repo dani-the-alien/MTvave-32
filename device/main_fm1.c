@@ -29,7 +29,8 @@
 #define MTV_POT_VOLUME 1           /* 1: turning the MASTER knob sets the master volume */
 #endif
 #ifndef MTV_LINE_MODE
-#define MTV_LINE_MODE 0            /* 0: the 20-character line as two rows of 10; 1: one row of 20 */
+#define MTV_LINE_MODE 2            /* power-on layout of the 20-character line (screen.h): 0 two rows of 10,
+                                    * 1 one row of 20, 2 AUTO (word-wrapped 2 x 10, else 1 x 20) */
 #endif
 #ifndef MTV_UNIT_ID
 #define MTV_UNIT_ID 0x10u          /* the synth's device id (the MT-32's default) */
@@ -488,6 +489,7 @@ static void fm1_fault(const fm1_crash_t *c)
  * usb.c's console ring, which usb_poll sends; while no terminal is open (DTR off) or the ring is full,
  * they are dropped (counted), never waited for. Keys typed: h help, p status now, z zero the maxima,
  * u update mode (UBOOT). */
+static void display_cycle(void);
 #if MTV_CONSOLE
 static uint32_t con_lost;
 static char con_buf[160];
@@ -608,10 +610,12 @@ static void con_poll(void)                         /* main loop */
         char c = (char)cdc_in[ci_r % CI_N];
         ci_r++;
         if (c == 'h') {
-            con_begin("keys: h help, p status, z zero maxima, u update mode (UBOOT)");
+            con_begin("keys: h help, p status, z zero maxima, l display layout, u update mode (UBOOT)");
             con_end();
         } else if (c == 'p') {
             con_status();
+        } else if (c == 'l') {
+            display_cycle();
         } else if (c == 'z') {
             perf.max = 0;
             perf.cyc_max = 0;
@@ -647,6 +651,16 @@ static void con_poll(void)                         /* main loop */
 #define con_poll() ((void)0)
 #define CON_EVENT(what, v) ((void)0)
 #endif
+
+static void display_cycle(void)                    /* main loop: AUTO -> 2x10 -> 1x20 -> AUTO (not saved) */
+{
+    static const int NEXT[SCR_LINE_MODES] = {SCR_LINE_1X20, SCR_LINE_AUTO, SCR_LINE_2X10};
+    static const char *const NAME[SCR_LINE_MODES] = {"display_2x10", "display_1x20", "display_auto"};
+    int m = NEXT[scr_line_mode()];
+    scr_set_line_mode(m);
+    CON_EVENT(NAME[m], (uint32_t)m);
+    (void)NAME;                                    /* (unused when the console is compiled out) */
+}
 
 /* ------------------------------------------------------------ main loop --- */
 static keys_t keys;
@@ -755,6 +769,8 @@ static void app_main(void)
         }
         if (ko.panic)
             CON_EVENT("panic", 0);
+        if (ko.display_cycle)
+            display_cycle();
         if (now - vol_t > 1500u)
             vol_known = 0;                         /* (afterwards the synth's own value: a SysEx may have set it) */
         if (ko.vol_step) {

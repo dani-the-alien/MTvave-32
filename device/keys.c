@@ -69,7 +69,7 @@ void keys_step(keys_t *k, uint32_t buttons, uint32_t notes, uint32_t now_ms, key
     uint32_t both = BIT(KEYS_BTN_OCT_DOWN) | BIT(KEYS_BTN_OCT_UP), i;
     uint32_t npress = notes & ~k->notes, nrel = k->notes & ~notes;
     out->vol_step = 0;
-    out->layout_toggle = out->panic = out->countdown = out->enter_update_mode = 0;
+    out->layout_toggle = out->panic = out->countdown = out->enter_update_mode = out->display_cycle = 0;
 
     /* OCT- + OCT+ held: update mode after KEYS_UBOOT_MS (a countdown from KEYS_UBOOT_SHOW_MS). Letting go
      * cancels it; neither key then shifts the octave. A tap of one alone shifts it, on release. */
@@ -119,6 +119,8 @@ void keys_step(keys_t *k, uint32_t buttons, uint32_t notes, uint32_t now_ms, key
         keys_panic(k);
         out->panic = 1;
     }
+    if (pressed & BIT(KEYS_BTN_DISPLAY))
+        out->display_cycle = 1;
     if (pressed & BIT(KEYS_BTN_LAYOUT)) {
         note_off_all(k);              /* (the main loop sends a panic as well: parts move channels) */
         k->layout ^= 1u;
