@@ -31,6 +31,9 @@
 #ifndef KEYS_BTN_PANIC
 #define KEYS_BTN_PANIC 13u            /* REC: all notes off on all channels */
 #endif
+#ifndef KEYS_BTN_DISPLAY
+#define KEYS_BTN_DISPLAY 8u           /* (HOME?) display line layout: AUTO -> 2x10 -> 1x20 -> AUTO */
+#endif
 
 #define KEYS_NOTE_KEYS 27u            /* fm1_in.notes bit n = F3 + n (MIDI 53 + n) */
 #define KEYS_NOTE_BASE 53u
@@ -61,6 +64,7 @@ typedef struct {
     uint8_t panic;                    /* panic was sent (the notes the keys held are released too) */
     uint8_t countdown;                /* > 0: seconds left before update mode (show it) */
     uint8_t enter_update_mode;        /* both OCT keys held KEYS_UBOOT_MS: enter UBOOT now */
+    uint8_t display_cycle;            /* next display line layout (screen.h SCR_LINE_*) */
 } keys_out_t;
 
 void keys_init(keys_t *k, keys_send_fn send, int layout);

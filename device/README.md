@@ -76,7 +76,7 @@ Build options:
 | `MTV_UAC=1` | USB sound card: the synth's output is streamed to the computer. |
 | `MTV_PERF=1` | Also counts CPU cycles per render (`fm1_perf.h`). |
 | `MTV_NVOICES=n` | Polyphony. The core's default is 16. |
-| `MTV_DEFS="-DMTV_LINE_MODE=1"` | The LCD line as one row of 20 characters instead of two rows of 10. |
+| `MTV_DEFS="-DMTV_LINE_MODE=1"` | The LCD line's power-on layout: 0 two rows of 10, 1 one row of 20, 2 AUTO (the default). |
 | `MTV_DEFS="-DMTV_POT_VOLUME=0"` | The MASTER knob does not set the volume. |
 
 If `core/src/mtv_patches.c` is missing, the build uses `tests/stub_patches.c` and says so.
@@ -103,6 +103,7 @@ MTvave-32 itself. To go back to stock: `fm1_install.py FM-1.fwsc`, using M-VAVE'
 | **OCT- + OCT+ held 5 s** | 0 + 1 | **Update mode (UBOOT).** A countdown shows from 2 s. Letting go cancels it. |
 | PLAY | 12 | Toggles the channel layout: parts 1-8 on channels 2-9 (rhythm 10) ↔ channels 1-8 (rhythm 10). Sends a panic first. |
 | REC | 13 | Panic: hold off, all notes off and all sound off on all 16 channels. |
+| HOME? | 8 | Display line layout: AUTO → 2x10 → 1x20 → AUTO. The id is Felucca's guess for HOME: TODO(verify on device). |
 | id 2 (FX?) / id 3 (SCL?) | 2 / 3 | Master volume -5 / +5. Repeats while held. |
 | MASTER knob | ADC | Master volume, applied only when the knob moves. |
 
@@ -116,9 +117,13 @@ sent to the synth as a system-area DT1 (`F0 41 10 16 12 10 00 16 vv cs F7`).
 Main screen, from top to bottom:
 
 1. The synth's 20-character LCD line (`mtv_synth_ui()->line`): yellow-green 5x7 dots on dark green
-   glass, with unlit dots faintly visible. The default layout is two rows of 10 with round-ish 3-px
-   dots at a 4-px pitch. One row of 20, as on the MT-32, is `MTV_LINE_MODE=1`: at 240 px that leaves
-   only a 2-px pitch, so the dots are square.
+   glass, with unlit dots faintly visible. Three layouts, cycled at run time with HOME (id 8) or `l` on
+   the console (not saved: power-on is `MTV_LINE_MODE`, default AUTO):
+   - **AUTO** (default): two centred rows of 10 with round-ish 3-px dots at a 4-px pitch when the text
+     word-wraps into them ("Insert / disk 2"), otherwise one row of 20. Words are never cut.
+   - **2x10**: always two rows of 10, split at column 10 ("Insert Buc / kazoids!").
+   - **1x20**: always one row of 20, as on the MT-32. At 240 px that leaves a 2-px pitch, so the dots
+     are square and small.
 2. Part meters 1-8 and R.
 3. Status line 1: `V12/16 CPU 43% PK 58`. This is voices used out of `MTV_NVOICES`, the render load
    (about 0.1 s average) and the highest load in the last second. The load is a percentage of the

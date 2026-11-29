@@ -23,9 +23,12 @@ typedef struct {
 } scr_io_t;
 
 /* how the 20-character line is laid out:
- *   SCR_LINE_2X10  two rows of 10 characters, 4-px dot pitch, round-ish 3-px dots (readable on 1.54")
- *   SCR_LINE_1X20  one row of 20 characters, 2-px dot pitch, square dots (the MT-32's single line) */
-enum { SCR_LINE_2X10 = 0, SCR_LINE_1X20 = 1 };
+ *   SCR_LINE_2X10  two rows of 10 characters, 4-px dot pitch, round-ish 3-px dots (readable on 1.54"),
+ *                  split at column 10 whatever the text
+ *   SCR_LINE_1X20  one row of 20 characters, 2-px dot pitch, square dots (the MT-32's single line)
+ *   SCR_LINE_AUTO  two rows of 10 when the text word-wraps into them (each row centred), else one row of
+ *                  20: words are never cut, and most game messages get the readable size (the default) */
+enum { SCR_LINE_2X10 = 0, SCR_LINE_1X20 = 1, SCR_LINE_AUTO = 2, SCR_LINE_MODES = 3 };
 
 typedef struct {
     char line[SCR_CHARS + 1];         /* mtv_ui_t.line */
@@ -43,6 +46,10 @@ typedef struct {
 } scr_state_t;
 
 void scr_set_line_mode(int mode);
+int scr_line_mode(void);
+/* the layout a line gets in a mode (2X10 or 1X20) and its 20 characters as drawn: for 2X10, row 1 is
+ * out[0..9] and row 2 out[10..19] */
+int scr_arrange_line(int mode, const char *in, char out[SCR_CHARS]);
 void scr_boot(const scr_io_t *io, const char *version, const char *note);
 void scr_main_begin(const scr_io_t *io);          /* clear, frame; everything redrawn by scr_update */
 uint32_t scr_update(const scr_io_t *io, const scr_state_t *st, uint32_t budget);   /* -> items drawn */

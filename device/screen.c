@@ -46,7 +46,8 @@ static const dm_geom_t G_1X20 = {2, 2, 1, 20, 1, 10, 37, 0};
 /* the boot screen's name: like 2x10 */
 static const dm_geom_t G_BOOT = {4, 3, 3, 9, 1, 18, 72, 0};
 
-static const dm_geom_t *geom = &G_2X10;
+static const dm_geom_t *geom = &G_2X10;   /* the layout on the panel now */
+static int sel_mode = SCR_LINE_AUTO;
 
 /* -------------------------------------------------------------- cache --- */
 static struct {
@@ -59,8 +60,71 @@ static struct {
 
 void scr_set_line_mode(int mode)
 {
-    geom = mode == SCR_LINE_1X20 ? &G_1X20 : &G_2X10;
+    sel_mode = mode >= 0 && mode < SCR_LINE_MODES ? mode : SCR_LINE_AUTO;
     shown.valid = 0;
+}
+
+int scr_line_mode(void) { return sel_mode; }
+
+/* centre s[0..n) in a row of w characters */
+static void put_centred(char *row, uint32_t w, const char *s, uint32_t n)
+{
+    uint32_t i, pad = (w - n) / 2u;
+    for (i = 0; i < w; i++)
+        row[i] = i >= pad && i < pad + n ? s[i - pad] : ' ';
+}
+
+int scr_arrange_line(int mode, const char *in, char out[SCR_CHARS])
+{
+    char s[SCR_CHARS];
+    uint32_t i, a = 0, b = SCR_CHARS, n, best = SCR_CHARS;
+    for (i = 0; i < SCR_CHARS; i++)
+        s[i] = in[i] && (uint8_t)in[i] >= 32u ? in[i] : ' ';
+    if (mode != SCR_LINE_AUTO) {
+        for (i = 0; i < SCR_CHARS; i++)
+            out[i] = s[i];
+        return mode == SCR_LINE_1X20 ? SCR_LINE_1X20 : SCR_LINE_2X10;
+    }
+    while (a < SCR_CHARS && s[a] == ' ')
+        a++;
+    while (b > a && s[b - 1u] == ' ')
+        b--;
+    n = b - a;
+    if (n <= 10u) {                                /* fits one short row: centred on the first */
+        put_centred(out, 10u, s + a, n);
+        put_centred(out + 10u, 10u, s, 0);
+        return SCR_LINE_2X10;
+    }
+    /* the space that splits the text into two rows of at most 10, as evenly as can be */
+    {
+        uint32_t best_diff = SCR_CHARS;
+        for (i = a + 1u; i + 1u < b; i++) {
+            uint32_t j = i, l1 = i - a, l2, d;
+            if (s[i] != ' ' || s[i - 1u] == ' ')
+                continue;                          /* the first space of a run only */
+            while (j < b && s[j] == ' ')
+                j++;
+            l2 = b - j;
+            d = l1 > l2 ? l1 - l2 : l2 - l1;
+            if (l1 <= 10u && l2 <= 10u && d < best_diff) {
+                best = i;
+                best_diff = d;
+            }
+        }
+    }
+    if (best == SCR_CHARS) {                       /* no such space: the single row, as sent */
+        for (i = 0; i < SCR_CHARS; i++)
+            out[i] = s[i];
+        return SCR_LINE_1X20;
+    }
+    {
+        uint32_t j = best;
+        while (j < b && s[j] == ' ')
+            j++;
+        put_centred(out, 10u, s + a, best - a);
+        put_centred(out + 10u, 10u, s + j, b - j);
+    }
+    return SCR_LINE_2X10;
 }
 
 void scr_invalidate(void) { shown.valid = 0; }
@@ -288,6 +352,7 @@ void scr_main_begin(const scr_io_t *io)
 
 uint32_t scr_update(const scr_io_t *io, const scr_state_t *st, uint32_t budget)
 {
+    static char line_now[SCR_CHARS];
     uint32_t used = 0, i, p, k;
     char l[2][SCR_CHARS + 1];
     uint16_t col[2];
@@ -304,9 +369,22 @@ uint32_t scr_update(const scr_io_t *io, const scr_state_t *st, uint32_t budget)
         }
         shown.valid = 1;
     }
-    /* 1. the dot-matrix line */
+    /* 1. the dot-matrix line, laid out for the selected mode; a change of layout repaints the glass */
+    {
+        char arranged[SCR_CHARS];
+        const dm_geom_t *want = scr_arrange_line(sel_mode, st->line, arranged) == SCR_LINE_1X20 ? &G_1X20 : &G_2X10;
+        if (want != geom) {
+            geom = want;
+            io->fill(PANEL_X + 1u, PANEL_Y + 1u, PANEL_W - 2u, PANEL_H - 2u, C_PANEL);
+            for (i = 0; i < SCR_CHARS; i++)
+                shown.line[i] = 0;
+            used++;
+        }
+        for (i = 0; i < SCR_CHARS; i++)
+            line_now[i] = arranged[i];
+    }
     for (i = 0; i < SCR_CHARS && used < budget; i++) {
-        char c = st->line[i] ? st->line[i] : ' ';
+        char c = line_now[i];
         uint32_t per = geom->cols;
         if (c == shown.line[i])
             continue;
