@@ -28,24 +28,40 @@ Open the USB console (`screen /dev/ttyACM0 115200`) and:
 
 ## Results
 
+Measured on an FM-1 (v1.0.1 profile builds, 2026-11-30). `b`: best of ten, four voices, nothing playing.
+`f`: the Lantern Road demo (`mtvtest /T:10`) and some idle time, about 35 s.
+
 | Measurement | A (XIP) | B (RAM) |
 | --- | --- | --- |
-| `b` alg 5 piano, µs per voice-block | | |
-| `b` alg 32 organ | | |
-| `b` alg 2 brass | | |
-| `b` alg 5 strings | | |
-| `f` during the demo: fm / pcm / reverb / out µs per half | | |
-| `f` fm per voice-block | | |
-| status line PK during the demo | | |
+| `b` alg 5 piano, µs per voice-block | 29.9 | 31.2 |
+| `b` alg 32 organ | 29.3 | 30.6 |
+| `b` alg 2 brass | 30.2 | 31.3 |
+| `b` alg 5 strings | 29.9 | 31.2 |
+| `f` µs per half: midi / fm / pcm / reverb / out | 3 / 1802 / 115 / 245 / 64 | 4 / 2189 / 138 / 247 / 64 |
+| `f` fm per voice-block | 28.0 µs | 28.7 µs |
+| status line during the demo | PK 66 % (fw-test-1) | cpu 39 %, pk 43 % (window) |
 
-Host estimate for comparison (riscv32 instruction count, not a measurement): 22–30 µs per voice-block
-at 240 MHz.
+(`f`'s fm/pcm totals depend on how busy the window was, so compare the per-voice-block figures.)
+
+**Findings**
+
+- **RAM made no difference** (B is ~3 % slower, likely the indirect calls into RAM): the XIP cache serves the
+  hot loop and the sine table well. The FM engine is compute-bound.
+- **FM is ~80 % of the render**; the reverb costs about one voice (~4 % of the budget); the sampled drums ~2 %.
+- **~30 µs per voice-block = ~35 cycles per operator-sample at 240 MHz.** The operator loop (`fm6_op_run`) is 25
+  instructions per sample: 3 multiplies (sine interpolation, and the exact two-part gain multiply that avoids
+  the chip's 64-bit-multiply hazard), 4 loads, 1 store. ~1.4 cycles per instruction: multiply latency and
+  load-use dependencies, not memory waits.
+- At 16 voices: ~16 × 28 µs × 8 blocks ≈ 3.6 ms + ~0.4 ms rest ≈ 70 % of the 5.8 ms half, matching the ~78 % peaks
+  seen in a busy Sierra game once interrupt overhead is counted.
 
 ## Next experiments, in order
 
-1. Whichever of A/B wins becomes the default.
-2. A cheaper gain multiply in the operator loop: one 32-bit multiply instead of the exact two-multiply
-   split (about −84 dB of error).
-3. A cheaper reverb if `reverb` is a large share.
-4. The second core rendering half the voices (beta in the BSP; the FM engine's buses would have to
-   become per-core).
+1. Fewer and better-scheduled instructions in the operator loop: a one-multiply gain (drop the low half of the
+   split; about −84 dB of error, checked against the msfa oracle), a sine table with stored slopes (one load
+   instead of two, no subtraction), and the loop unrolled by two to hide multiply and load latency. Expected
+   25–35 % less FM time.
+2. A cheaper reverb if it matters after that.
+3. The second core rendering half the voices (beta in the BSP; the FM engine's buses would have to become
+   per-core): roughly double the capacity, for 24–32 voices.
+4. MTV_HOT_RAM: measured, no gain; keep it off.
