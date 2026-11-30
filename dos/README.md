@@ -47,7 +47,7 @@ MTVTEST /LOG:RUN.LOG /T:9    send to the MPU and also log real timestamps
 |---|---|
 | `/P:xxx` | MPU-401 base port in hex. The default is the `P` field of `BLASTER`, else `330`. |
 | `/DELAY:n` | Milliseconds to wait after every SysEx message (default 40). Original MT-32 units need gaps. `/DELAY:0` stress-tests the receiver. |
-| `/T:n[,n...]` | Run the listed tests (1-10, or `ALL`) and exit, for scripted runs. |
+| `/T:n[,n...]` | Run the listed tests (1-12, or `ALL`) and exit, for scripted runs. |
 | `/TEXT:str` | Display string for test 1 (clipped or padded to 20 characters). |
 | `/ALT` | Test 3 maps parts 1-8 to MIDI channels 1-8 via channel assign, then restores the default. |
 | `/DUMP[:file]` | Never touch the MPU. Log every message to *file* (default `MTVTEST.LOG`) using a virtual clock, so the run does not wait in real time. |
@@ -99,9 +99,13 @@ part-way through.
 | 8 | Controllers | CC7, CC10, CC11 and CC1 sweeps on a held note, a CC64 sustain check, bender range 2 then 12 through patch temp `03 00 04` with full pitch-bend sweeps, CC123 (a chord held with no note-offs) and CC121. |
 | 9 | SysEx stress | 100 display messages, then 3 rounds of 4 timbre uploads plus patches, all back-to-back with no delay, followed by a known phrase (a C major scale up and down, then a chord) on program 120. |
 | 10 | Demo | "Lantern Road", an original piece in A minor at 120 BPM, about 39 s long. Four custom timbres are uploaded first. Parts 1-4 play lead, pad, bass and a pluck arpeggio, the rhythm part plays drums, and the display is updated at the start and between sections. |
+| 11 | LA coverage | **A:** partial structures 1-13, one timbre each with all four partials on (both pairs in that structure, so PCM and ring-modulated partials appear where the structure has them), written to part 1's timbre temp and played on channel 2. **B:** eight timbres that each exercise one feature (pitch envelope, vibrato, filter envelope sweep, velocity sensitivity, no-sustain mode, pitch key follow 0, resonance, TVA key bias), uploaded to memory timbres 16-23 and played through patches 120-127. Menu key `L`. |
+| 12 | Upload storm | **A:** all 64 memory timbres uploaded back to back, as Sierra games do at the start of a song, with a note held on channel 3 and, every eighth timbre, part 1's timbre temp rewritten and a note played. Done twice: with the current SysEx delay and with none. **B:** rhythm keys 36-51 pointed at memory timbres 0-15 (rhythm setup temp `03 01 40`) for four bars of 16ths at 120 BPM under a chord, with four of those timbres rewritten between bars. Ends with an all-parameters reset. Menu key `S`. |
 
-Patches 120-127 and memory timbres 0-11 are overwritten by tests 6, 8, 9
-and 10. Test 2, or a power cycle, restores the factory state.
+Patches 120-127 and memory timbres 0-11 are overwritten by tests 6, 8, 9,
+10 and 11; test 11 also writes memory timbres 16-23. Test 12 overwrites all
+64 memory timbres and the rhythm setup of keys 36-51, then resets. Test 2,
+or a power cycle, restores the factory state.
 
 The custom timbres are in `timbres.c`, each written as C byte arrays with
 every field named. Compile-time size checks make a wrong field count fail
@@ -195,7 +199,7 @@ Self-test vectors, all worked out by hand (see `mtvmidi.c`):
 | `mtvtest.c` | DOS front end: options, menu, start-up and clean-up. |
 | `dosplat.c/.h` | DOS only: PIT timer, MPU-401 UART driver, keyboard, `BLASTER` parsing. |
 | `mtvmidi.c/.h` | Portable: DT1 builder and checksum, address helpers, channel messages, clock, log, self test. |
-| `tests.c/.h` | Portable: the ten tests, including the demo sequencer. |
+| `tests.c/.h` | Portable: the twelve tests, including the demo sequencer. |
 | `timbres.c/.h` | Portable: hand-authored timbres and the patch entry builder. |
 | `test_host.c` | Host harness that runs the same tests and writes the same log. |
 | `tools/check_log.py` | Log validator. |

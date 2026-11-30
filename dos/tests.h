@@ -5,7 +5,7 @@
 #ifndef TESTS_H
 #define TESTS_H
 
-#define NUM_TESTS 10
+#define NUM_TESTS 12
 
 struct test_opts {
     const char *text;   /* test 1 display string (NULL = default)       */
