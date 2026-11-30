@@ -4,7 +4,8 @@
 
 - Leaner FM operator loop: a packed Q12 sine table, one multiply for sine x gain, unrolled by two. 20-29 % fewer
   instructions per operator-sample on the pi32v2 and a third fewer multiplies; accuracy against msfa
-  unchanged. `MTV_FM_EXACT=1` builds the previous maths for comparison.
+  unchanged. Measured on the FM-1: 13–16 % less time per voice-block (about 30 → 25.5 µs); `MTV_FM_EXACT=1`
+  builds the previous maths for comparison.
 - docs/profiling.md: the first device measurements (XIP vs RAM: no difference; the FM engine is compute-bound).
 
 ## 1.0.1

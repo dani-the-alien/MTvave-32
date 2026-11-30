@@ -67,12 +67,29 @@ Measured on an FM-1 (v1.0.1 profile builds, 2026-11-30). `b`: best of ten, four 
 
 Per-sample instruction counts in the pi32v2 build (exact → lean): modulated operators 26 → 19.5 and 24 → 19.5,
 carriers without input 24 → 17 and 22 → 17, the feedback operator 32 → 26; multiplies 3 → 2 in each.
-Device measurement: pending (profile build, `b` and `f` as above).
+Measured on the FM-1 (profile build, 2026-11-30):
+
+| Measurement | A (exact) | Lean | Change |
+| --- | --- | --- | --- |
+| `b` alg 5 piano, µs per voice-block | 29.9 | 25.5 | −15 % |
+| `b` alg 32 organ | 29.3 | 24.7 | −16 % |
+| `b` alg 2 brass | 30.2 | 26.2 | −13 % |
+| `b` alg 5 strings | 29.9 | 25.5 | −15 % |
+| `f` fm per voice-block (demo) | 28.0 | 25.2 | −10 % |
+| `f` µs per half: midi / fm / pcm / reverb / out | 3 / 1802 / 115 / 245 / 64 | 3 / 1880 / 123 / 245 / 64 | (busier window) |
+| status line during the demo | peaks in the 60s | peaks in the 50s | |
+
+25 % fewer instructions bought ~15 % fewer cycles: what's left is a dependent chain per sample (load the sine,
+multiply to interpolate, multiply by the gain, accumulate), so multiply latency, not the instruction count,
+now sets the pace. At 16 voices the saving is ~0.6 ms of every 5.8 ms half (~10 points of CPU).
 
 ## Next experiments, in order
 
-1. Measure the lean loop on the device.
-2. A cheaper reverb if it matters after that.
-3. The second core rendering half the voices (beta in the BSP; the FM engine's buses would have to become
+1. Overlap the two unrolled samples explicitly (software-pipeline the loads and multiplies), if the compiler
+   won't: hides the multiply latency the lean loop is now bound by.
+2. A cheaper reverb: ~245 µs a half, about one voice's worth.
+3. More voices: at ~25 µs per voice-block, 20 voices would sit near 75 % on average, too close to 100 % in
+   busy passages; 16 stays until 1. or the second core lands.
+4. The second core rendering half the voices (beta in the BSP; the FM engine's buses would have to become
    per-core): roughly double the capacity, for 24–32 voices.
-4. MTV_HOT_RAM: measured, no gain; keep it off.
+5. MTV_HOT_RAM: measured, no gain; keep it off.
