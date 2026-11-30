@@ -66,6 +66,10 @@ CI builds everything on every push; on a published GitHub release the files are 
   `SHA256SUMS`. Install with felucca-bsp's `tools/fm1_install.py`.
 - **MTVTEST.EXE**, the DOS test program.
 
+MTvave-32 is also listed for the firmware hub at thefirmwarehub.com: `fmhub.json` in this repository's
+root is the hub's description of it (card text, kind, image `docs/card.png`, and the `sounds` line
+declaring the CC0 drum samples), and the hub picks up `mtvave32-<version>.fwsc` from each release.
+
 Between releases, the latest builds are the `firmware-<commit>` and `MTVTEST-<commit>` artifacts of
 the newest run on the Actions tab (sign-in needed).
 

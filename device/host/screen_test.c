@@ -387,20 +387,20 @@ int main(int argc, char **argv)
             {"ab cd ef gh ij kl mn", "ab cd ef gh ij kl mn", SCR_LINE_1X20},   /* 8 + 11 or 11 + 8 */
             {"                    ", "                    ", SCR_LINE_2X10},
         };
-        char out[SCR_CHARS + 1];
+        char arr[SCR_CHARS + 1];
         for (i = 0; i < sizeof T / sizeof T[0]; i++) {
-            int m = scr_arrange_line(SCR_LINE_AUTO, T[i].in, out);
-            out[SCR_CHARS] = 0;
-            if (m != T[i].mode || (T[i].out[SCR_CHARS] == 0 && memcmp(out, T[i].out, SCR_CHARS)))
-                printf("auto layout: [%s] -> [%s] mode %d\n", T[i].in, out, m);
+            int m = scr_arrange_line(SCR_LINE_AUTO, T[i].in, arr);
+            arr[SCR_CHARS] = 0;
+            if (m != T[i].mode || (T[i].out[SCR_CHARS] == 0 && memcmp(arr, T[i].out, SCR_CHARS)))
+                printf("auto layout: [%s] -> [%s] mode %d\n", T[i].in, arr, m);
             CHECK(m == T[i].mode);
-            CHECK(T[i].out[SCR_CHARS] != 0 || !memcmp(out, T[i].out, SCR_CHARS));
+            CHECK(T[i].out[SCR_CHARS] != 0 || !memcmp(arr, T[i].out, SCR_CHARS));
         }
         /* the fixed modes pass the text through */
-        CHECK(scr_arrange_line(SCR_LINE_2X10, "Insert Buckazoids!  ", out) == SCR_LINE_2X10 &&
-              !memcmp(out, "Insert Buckazoids!  ", SCR_CHARS));
-        CHECK(scr_arrange_line(SCR_LINE_1X20, "  Insert disk 2     ", out) == SCR_LINE_1X20 &&
-              !memcmp(out, "  Insert disk 2     ", SCR_CHARS));
+        CHECK(scr_arrange_line(SCR_LINE_2X10, "Insert Buckazoids!  ", arr) == SCR_LINE_2X10 &&
+              !memcmp(arr, "Insert Buckazoids!  ", SCR_CHARS));
+        CHECK(scr_arrange_line(SCR_LINE_1X20, "  Insert disk 2     ", arr) == SCR_LINE_1X20 &&
+              !memcmp(arr, "  Insert disk 2     ", SCR_CHARS));
     }
     scr_set_line_mode(SCR_LINE_AUTO);
     set_line(&st, "  Insert disk 2");
@@ -416,6 +416,33 @@ int main(int argc, char **argv)
         scr_main_begin(&io);
         draw_all(&st);
         CHECK(!memcmp(ref, fb, sizeof fb));       /* a layout switch leaves no stale dots */
+    }
+
+    /* the firmware hub card (docs/card.png): the main screen at 2x, a game-style message, a busy mix */
+    {
+        static const uint8_t lv[9] = {120, 90, 128, 60, 110, 40, 75, 0, 128};
+        char path[512];
+        scr_set_line_mode(SCR_LINE_AUTO);
+        set_line(&st, "MTvave-32 on FM-1");
+        for (i = 0; i < 9; i++)
+            st.meter[i] = lv[i];
+        st.voices = 11;
+        st.nvoices = 16;
+        st.cpu = 52;
+        st.cpu_peak = 61;
+        st.reverb_mode = 1;
+        st.layout = 0;
+        st.volume = 100;
+        st.usb = 1;
+        st.midi_activity = 1;
+        st.warn = 0;
+        st.countdown = 0;
+        st.octave = 2;
+        scr_main_begin(&io);
+        draw_all(&st);
+        snprintf(path, sizeof path, "%s/card.png", dir);
+        write_png(path, 2);
+        printf("wrote %s (2x)\n", path);
     }
 
     scr_message(&io, "UPDATING", "LOADER", 60, SCR_COL_OK);
