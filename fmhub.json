@@ -6,5 +6,6 @@
   ],
   "image": "docs/card.png",
   "color": "#B4DC3C",
-  "sounds": "CC0: drum and percussion one-shots from VCSL (Versilian Community Sample Library) by Versilian Studios; every other sound is a synthesised FM patch"
+  "sounds": "CC0: drum and percussion one-shots from VCSL (Versilian Community Sample Library) by Versilian Studios; every other sound is a synthesised FM patch",
+  "verify": "hub-7883c2bc"
 }
