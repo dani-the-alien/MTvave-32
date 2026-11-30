@@ -1,0 +1,10 @@
+{
+  "what": "An MT-32-flavoured sound module for DOS games. Pick Roland MT-32 in the game, play it from DOSBox or a real PC with an MPU-401, and hear the music on six-operator FM with a sampled drum kit, the MT-32's reverb modes, the game's own custom sounds and its messages on the screen.",
+  "author": "dani the alien",
+  "kinds": [
+    "synth"
+  ],
+  "image": "docs/card.png",
+  "color": "#B4DC3C",
+  "sounds": "CC0: drum and percussion one-shots from VCSL (Versilian Community Sample Library) by Versilian Studios; every other sound is a synthesised FM patch"
+}

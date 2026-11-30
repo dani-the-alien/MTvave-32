@@ -29,10 +29,10 @@ OUT="$HERE/build"
 [ -f "$BSP/chip/usb.c" ] || { echo "build.sh: $BSP is empty: git submodule update --init device/bsp" >&2; exit 1; }
 ulimit -n 8192 2>/dev/null || true             # (the toolchain's README asks for it)
 
-# the identity must carry the version (version.h: "FM-1_320" then two digits per part), or the installer's --info
+# the identity must carry the version (version.h: "FM-1_326" then two digits per part), or the installer's --info
 # can't tell builds apart: refuse a build where they disagree
 VER="$(sed -n 's/^#define MTV_VERSION "\(.*\)"/\1/p' "$HERE/version.h")"
-WANT_ID="$(echo "$VER" | awk -F. '{ printf "FM-1_320%02d%02d%02d", $1, $2, $3 }')"
+WANT_ID="$(echo "$VER" | awk -F. '{ printf "FM-1_326%02d%02d%02d", $1, $2, $3 }')"
 HAVE_ID="$(sed -n 's/^#define MTV_FW_ID "\(.*\)"/\1/p' "$HERE/version.h")"
 [ "$WANT_ID" = "$HAVE_ID" ] || { echo "build.sh: version.h: MTV_FW_ID is $HAVE_ID but version $VER needs $WANT_ID" >&2; exit 1; }
 

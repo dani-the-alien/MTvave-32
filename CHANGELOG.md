@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.1
+
+- New firmware identity `FM-1_326010001`: the `320` prefix 1.0.0 used belongs to DARK-1 on the firmware
+  hub (thefirmwarehub.com), and M-VAVE's updater compares only those three digits. `326` is free there.
+- `fmhub.json` and `docs/card.png` (the main screen at 2x) for the firmware hub listing.
+
 ## 1.0.0 (2026-11-29)
 
 Functionally complete; in hardware testing and functional comparison. See README, Known limitations.
