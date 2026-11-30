@@ -39,7 +39,7 @@ static void usage(void)
 "\n"
 "  /P:xxx      MPU-401 base port in hex (default: BLASTER P field, else 330)\n"
 "  /DELAY:n    ms to wait after every SysEx message (default 40, 0 = none)\n"
-"  /T:n[,n..]  run test(s) n (1-10, or ALL) and exit instead of the menu\n"
+"  /T:n[,n..]  run test(s) n (1-12, or ALL) and exit instead of the menu\n"
 "  /TEXT:str   display text for test 1 (quote it if it has spaces)\n"
 "  /ALT        test 3: parts 1-8 on MIDI channels 1-8 instead of 2-9\n"
 "  /DUMP[:f]   don't touch the MPU: log every message to f (MTVTEST.LOG)\n"
@@ -190,6 +190,12 @@ static void read_line(const char *prompt, char *buf, int size)
         *nl = '\0';
 }
 
+/* the menu key for test n: 1-9, 0 for 10, L(A) and S(torm) for 11 and 12 */
+static char menu_key(int n)
+{
+    return n < 10 ? (char)('0' + n) : n == 10 ? '0' : n == 11 ? 'L' : 'S';
+}
+
 static void menu(void)
 {
     char line[64];
@@ -204,10 +210,10 @@ static void menu(void)
                    log_name ? log_name : "");
         printf("SysEx delay: %u ms\n\n", mt_sysex_delay);
         for (i = 1; i <= NUM_TESTS; i++)
-            printf("  %c  %s\n", i == 10 ? '0' : '0' + i, test_name(i));
+            printf("  %c  %s\n", menu_key(i), test_name(i));
         printf("\n  A  Per-part note test, alternate mapping (channels 1-8)\n");
         printf("  D  Change SysEx delay\n");
-        printf("  R  Run tests 1-10 in order\n");
+        printf("  R  Run tests 1-12 in order\n");
         printf("  Q  Quit            (ESC stops a running test)\n\n");
         printf("Choice: ");
         fflush(stdout);
@@ -224,6 +230,10 @@ static void menu(void)
             t = c - '0';
         else if (c == '0')
             t = 10;
+        else if (c == 'L')
+            t = 11;
+        else if (c == 'S')
+            t = 12;
         if (c == 'D') {
             read_line("New delay in ms: ", line, sizeof line);
             if (line[0])

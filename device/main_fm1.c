@@ -85,6 +85,10 @@ _Static_assert(OTA_AREA == 0xE0000u && OTA_AREA_LEN == 0x5000u, "FM1_FLASH_WRITE
 /* ------------------------------------------------------------- ours --- */
 #include "mtv_synth.h"
 #include "mtv_patches.h"
+#ifdef MTV_PROFILE
+#include "mt32_mem.h"
+#include "mtv_translate.h"
+#endif
 #include "mtv_device_api.h"
 #include "midi_merge.h"
 #include "keys.h"
@@ -643,7 +647,7 @@ static void con_lcd(const char *line)
     con_end();
 }
 #ifdef MTV_PROFILE
-#define PROF_HELP ", f profile, b bench"
+#define PROF_HELP ", f profile, b bench, t translation bench"
 /* 'f': microseconds per audio half (256 frames, 5.8 ms) by section, averaged since the last 'f', and the
  * FM render's cost per voice-block (32 samples) */
 static void prof_report(void)
@@ -706,6 +710,51 @@ static void bench(void)
         con_end();
     }
 }
+
+/* 't': one LA timbre (four synth partials at different pitches) translated to FM, with interrupts off, the
+ * best of ten: with the direct ratio fit, and with the full 32 x 100 search it replaced. Microseconds x 10.
+ * (A memory timbre is translated once and then cached; this is the cost of that once, or of a timbre
+ * temp write.) */
+static void translate_bench(void)
+{
+    static uint8_t t[MT32_TIMBRE_SIZE], pa[MTV_FM_PATCH_SIZE];
+    static const char *const NAME[2] = {"translate_direct", "translate_full_search"};
+    uint32_t k, mode, rep;
+    memset(t, 0, sizeof t);
+    memcpy(t + TC_NAME, "Bench Tone", 10);
+    t[TC_MUTE] = 15;
+    for (k = 0; k < 4u; k++) {
+        uint8_t *q = t + MT32_TIMBRE_COMMON + k * MT32_PARTIAL_SIZE;
+        q[WG_COARSE] = (uint8_t)(36 + 7 * k);      /* C, G, D, A: four different ratios */
+        q[WG_FINE] = (uint8_t)(50 + 3 * k);
+        q[WG_KEYFOLLOW] = 11;
+        q[WG_WAVEFORM] = (uint8_t)(k & 1u);
+        q[TVF_CUTOFF] = (uint8_t)(50 + 10 * k);
+        q[TVF_ENVDEPTH] = 40;
+        q[TVA_LEVEL] = 100;
+        q[TVA_TIME1 + 1] = q[TVA_TIME1 + 2] = q[TVA_TIME1 + 3] = q[TVA_TIME1 + 4] = 20;
+        q[TVA_LEVEL1] = q[TVA_LEVEL1 + 1] = q[TVA_LEVEL1 + 2] = q[TVA_LEVEL1 + 3] = 100;
+    }
+    for (mode = 0; mode < 2u; mode++) {
+        uint32_t best = 0xFFFFFFFFu;
+        for (rep = 0; rep < 10u; rep++) {
+            uint32_t f = irq_save(), t0;
+            mtv_translate_full_search = (int)mode;
+            t0 = fm1_ticks();
+            mtv_translate_timbre(t, pa);
+            t0 = fm1_ticks() - t0;
+            mtv_translate_full_search = 0;
+            irq_restore(f);
+            if (t0 < best)
+                best = t0;
+            fm1_wdt_feed();
+        }
+        con_begin(NAME[mode]);
+        con_kv("us_x10", best * 10u / FM1_TICKS_PER_US);
+        con_kv("half_budget_us", HALF_TICKS / FM1_TICKS_PER_US);
+        con_end();
+    }
+}
 #else
 #define PROF_HELP ""
 #endif
@@ -732,6 +781,8 @@ static void con_poll(void)                         /* main loop */
             prof_report();
         } else if (c == 'b') {
             bench();
+        } else if (c == 't') {
+            translate_bench();
 #endif
         } else if (c == 'z') {
             perf.max = 0;

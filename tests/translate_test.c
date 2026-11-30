@@ -99,12 +99,68 @@ static double pitch(int a, int len)
     return 0;
 }
 
+/* best_ratio() looks at a few candidates; it must pick what trying every coarse/fine pair picks */
+void best_ratio(uint32_t want_q16, uint8_t *coarse, uint8_t *fine);
+void best_ratio_search(uint32_t want_q16, uint8_t *coarse, uint8_t *fine);
+static void best_ratio_ref(uint32_t want_q16, uint8_t *coarse, uint8_t *fine)
+{
+    uint32_t c, f, best_err = 0xFFFFFFFFu;
+    *coarse = 1;
+    *fine = 0;
+    if (want_q16 < 32768u)
+        want_q16 = 32768u;
+    for (c = 0; c < 32; c++) {
+        uint32_t base = c ? c * 65536u : 32768u;
+        for (f = 0; f < 100; f++) {
+            uint32_t r = base + base * f / 100u, err;
+            err = r > want_q16 ? r - want_q16 : want_q16 - r;
+            err = err >= (1u << 23) ? 0xFFFFFFFFu : (err << 8) / (want_q16 >> 8);
+            if (err < best_err) {
+                best_err = err;
+                *coarse = (uint8_t)c;
+                *fine = (uint8_t)f;
+            }
+        }
+    }
+}
+
+static void test_best_ratio(void)
+{
+    uint32_t w, differ = 0;
+    for (w = 0; w < (70u << 16); w += 251) {          /* ratios 0 .. 70, about 18 000 of them */
+        uint8_t c0, f0, c1, f1;
+        best_ratio_ref(w, &c0, &f0);
+        best_ratio(w, &c1, &f1);
+        differ += c0 != c1 || f0 != f1;
+    }
+    CHECK(differ == 0);
+    /* and the in-tree copy of the full search, which the device's console 't' times, agrees too */
+    for (w = 0; w < (70u << 16); w += 4093) {
+        uint8_t c0, f0, c1, f1;
+        best_ratio_ref(w, &c0, &f0);
+        best_ratio_search(w, &c1, &f1);
+        differ += c0 != c1 || f0 != f1;
+    }
+    CHECK(differ == 0);
+    {
+        uint8_t t[MT32_TIMBRE_SIZE], a[MTV_FM_PATCH_SIZE], b[MTV_FM_PATCH_SIZE];
+        base_timbre(t);
+        t[TC_MUTE] = 15;                                 /* all four partials */
+        mtv_translate_timbre(t, a);
+        mtv_translate_full_search = 1;
+        mtv_translate_timbre(t, b);
+        mtv_translate_full_search = 0;
+        CHECK(memcmp(a, b, sizeof a) == 0);
+    }
+}
+
 int main(void)
 {
     uint8_t t[MT32_TIMBRE_SIZE];
     uint8_t *p = t + MT32_TIMBRE_COMMON;
     double a_fast, a_slow, s_sus, s_pluck, z_dark, z_bright, f0, f1;
     mtv_fm_init(SR);
+    test_best_ratio();
 
     /* attack: TVA time 1 = 0 vs 60 */
     base_timbre(t);

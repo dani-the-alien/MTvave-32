@@ -44,26 +44,89 @@ static uint32_t cents_to_ratio_q16(int32_t cents)
     return oct >= 0 ? r << oct : r >> -oct;
 }
 
-/* DX7 ratio = (coarse ? coarse : 0.5) * (1 + fine / 100). Best coarse/fine for a Q16 ratio. */
-static void best_ratio(uint32_t want_q16, uint8_t *coarse, uint8_t *fine)
+/* DX7 ratio = (coarse ? coarse : 0.5) * (1 + fine / 100). Best coarse/fine for a Q16 ratio.
+ *
+ * The same answer as trying all 32 x 100 pairs (tests/translate_test.c checks it against that search), in
+ * a few divisions instead of 6400: a coarse value c reaches [c, 1.99c], so only c from about want/2 to
+ * want + 1 can be closest, and for each one the best fine is next to (want - base) * 100 / base, where the
+ * ratio steps by base/100 (>= 327 in Q16) per fine. Candidates are scored as the search scored them
+ * (relative error in Q16, first best in (coarse, fine) order), so ties go the same way. */
+static uint32_t ratio_err(uint32_t want_q16, uint32_t base, uint32_t f)
+{
+    uint32_t r = base + base * f / 100u, err;                  /* base * f < 2^28 */
+    err = r > want_q16 ? r - want_q16 : want_q16 - r;
+    return err >= (1u << 23) ? 0xFFFFFFFFu : (err << 8) / (want_q16 >> 8);   /* relative, Q16 */
+}
+
+#if defined(MTV_PROFILE) || defined(MTV_TRANSLATE_TESTING)
+/* the full search best_ratio() replaces: the tests check against it, and the profile build's console 't'
+ * times translation both ways */
+int mtv_translate_full_search;
+
+void best_ratio_search(uint32_t want_q16, uint8_t *coarse, uint8_t *fine)
 {
     uint32_t c, f, best_err = 0xFFFFFFFFu;
     *coarse = 1;
     *fine = 0;
     if (want_q16 < 32768u)
-        want_q16 = 32768u;               /* the lowest a DX ratio goes */
+        want_q16 = 32768u;
     for (c = 0; c < 32; c++) {
         uint32_t base = c ? c * 65536u : 32768u;
         for (f = 0; f < 100; f++) {
-            uint32_t r = base + base * f / 100u, err;              /* base * f < 2^28 */
-            err = r > want_q16 ? r - want_q16 : want_q16 - r;
-            err = err >= (1u << 23) ? 0xFFFFFFFFu : (err << 8) / (want_q16 >> 8);   /* relative, Q16 */
+            uint32_t err = ratio_err(want_q16, base, f);
             if (err < best_err) {
                 best_err = err;
                 *coarse = (uint8_t)c;
                 *fine = (uint8_t)f;
             }
         }
+    }
+}
+#endif
+
+#ifndef MTV_TRANSLATE_TESTING
+static
+#endif
+void best_ratio(uint32_t want_q16, uint8_t *coarse, uint8_t *fine)
+{
+    uint32_t c, c0, c1, best_err = 0xFFFFFFFFu;
+#if defined(MTV_PROFILE) || defined(MTV_TRANSLATE_TESTING)
+    if (mtv_translate_full_search) {
+        best_ratio_search(want_q16, coarse, fine);
+        return;
+    }
+#endif
+    *coarse = 1;
+    *fine = 0;
+    if (want_q16 < 32768u)
+        want_q16 = 32768u;               /* the lowest a DX ratio goes */
+    c0 = want_q16 >> 17;                 /* want/2, rounded down */
+    c0 = c0 > 0 ? c0 - 1 : 0;
+    c1 = (want_q16 >> 16) + 1;
+    if (c1 > 31) c1 = 31;
+    if (c0 > c1) c0 = c1;
+    for (c = c0; c <= c1; c++) {
+        uint32_t base = c ? c * 65536u : 32768u, f, f_end, err;
+        if (base > want_q16) {
+            f = 0;
+            f_end = 0;
+        } else {
+            f = (want_q16 - base) / (base / 100u + 1u);     /* never above the best fine */
+            if (f > 99) f = 99;
+            while (f < 99 && base + base * (f + 1) / 100u <= want_q16)
+                f++;                                        /* the last fine at or below want: once or twice */
+            f_end = f < 99 ? f + 1 : 99;                    /* and the first above it */
+        }
+        for (; f <= f_end; f++) {
+            err = ratio_err(want_q16, base, f);
+            if (err < best_err) {
+                best_err = err;
+                *coarse = (uint8_t)c;
+                *fine = (uint8_t)f;
+            }
+        }
+        if (base > want_q16)
+            break;                       /* higher coarse values are only further away */
     }
 }
 

@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+- Leaner FM operator loop: a packed Q12 sine table, one multiply for sine x gain, unrolled by two. 20-29 % fewer
+  instructions per operator-sample on the pi32v2 and a third fewer multiplies; accuracy against msfa
+  unchanged. Measured on the FM-1: 13–16 % less time per voice-block (about 30 → 25.5 µs); `MTV_FM_EXACT=1`
+  builds the previous maths for comparison.
+- Cheaper LA→FM translation, which runs in the audio interrupt: memory timbres are translated once and
+  cached until they're written again (program changes and drum keys that play a memory timbre no longer
+  translate on every note), and the frequency-ratio fit computes its answer from a few candidates instead of
+  trying all 3200 coarse/fine pairs (same result; host: 21.8 → 0.36 µs per translation).
+- MTVTEST tests 11 (LA coverage: the 13 partial structures and 8 single-feature timbres) and 12 (upload storm:
+  all 64 memory timbres back to back while playing, then drums built from memory timbres that are rewritten
+  between bars). Menu keys `L` and `S`. The timbres are generated in code (our own, MIT).
+- Profile builds: console `t` times LA→FM translation on the device, with the direct fit and the old full search.
+- docs/profiling.md: the first device measurements (XIP vs RAM: no difference; the FM engine is compute-bound).
+
 ## 1.0.1
 
 - New firmware identity `FM-1_326010001`: the `320` prefix 1.0.0 used belongs to DARK-1 on the firmware
