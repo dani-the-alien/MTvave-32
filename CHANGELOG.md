@@ -10,6 +10,7 @@
   cached until they're written again (program changes and drum keys that play a memory timbre no longer
   translate on every note), and the frequency-ratio fit computes its answer from a few candidates instead of
   trying all 3200 coarse/fine pairs (same result; host: 21.8 → 0.36 µs per translation).
+- Profile builds: console `t` times LA→FM translation on the device, with the direct fit and the old full search.
 - docs/profiling.md: the first device measurements (XIP vs RAM: no difference; the FM engine is compute-bound).
 
 ## 1.0.1

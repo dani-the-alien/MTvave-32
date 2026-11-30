@@ -58,12 +58,44 @@ static uint32_t ratio_err(uint32_t want_q16, uint32_t base, uint32_t f)
     return err >= (1u << 23) ? 0xFFFFFFFFu : (err << 8) / (want_q16 >> 8);   /* relative, Q16 */
 }
 
+#if defined(MTV_PROFILE) || defined(MTV_TRANSLATE_TESTING)
+/* the full search best_ratio() replaces: the tests check against it, and the profile build's console 't'
+ * times translation both ways */
+int mtv_translate_full_search;
+
+void best_ratio_search(uint32_t want_q16, uint8_t *coarse, uint8_t *fine)
+{
+    uint32_t c, f, best_err = 0xFFFFFFFFu;
+    *coarse = 1;
+    *fine = 0;
+    if (want_q16 < 32768u)
+        want_q16 = 32768u;
+    for (c = 0; c < 32; c++) {
+        uint32_t base = c ? c * 65536u : 32768u;
+        for (f = 0; f < 100; f++) {
+            uint32_t err = ratio_err(want_q16, base, f);
+            if (err < best_err) {
+                best_err = err;
+                *coarse = (uint8_t)c;
+                *fine = (uint8_t)f;
+            }
+        }
+    }
+}
+#endif
+
 #ifndef MTV_TRANSLATE_TESTING
 static
 #endif
 void best_ratio(uint32_t want_q16, uint8_t *coarse, uint8_t *fine)
 {
     uint32_t c, c0, c1, best_err = 0xFFFFFFFFu;
+#if defined(MTV_PROFILE) || defined(MTV_TRANSLATE_TESTING)
+    if (mtv_translate_full_search) {
+        best_ratio_search(want_q16, coarse, fine);
+        return;
+    }
+#endif
     *coarse = 1;
     *fine = 0;
     if (want_q16 < 32768u)

@@ -8,10 +8,11 @@ no XIP flash).
 
 | Build | Command | What it is |
 | --- | --- | --- |
-| A: profile | `MTV_PROFILE=1 device/build.sh` | the normal firmware plus the console's `f` and `b` |
+| A: profile | `MTV_PROFILE=1 device/build.sh` | the normal firmware plus the console's `f`, `b` and `t` |
 | B: profile, hot loops in RAM | `MTV_PROFILE=1 MTV_DEFS="-DMTV_HOT_RAM=1" device/build.sh` | the same, with the FM operator loops, the voice mixer, the drum voices, the reverb and the sine table run/read from RAM instead of XIP flash |
 
-Both make `device/build/mtvave32-prof-dev.fwsc`; build and install one, measure, then the other.
+Both make `device/build/mtvave32-prof-dev.fwsc`; build and install one, measure, then the other. CI builds A on every push, as the
+`firmware-profile-<commit>` artifact.
 
 ## Measuring
 
@@ -25,6 +26,9 @@ Open the USB console (`screen /dev/ttyACM0 115200`) and:
   plus `fm_per_voiceblock_us_x10` (FM time per voice per block) and `half_budget_us` (5805). Press `f`
   once to start, play something busy for 20–30 s (`mtvtest /T:10`, or a game), then `f` again and copy
   the line.
+- **`t`**: LA→FM translation alone, outside the audio interrupt: one four-partial timbre, best of ten, with the
+  direct ratio fit (`translate_direct`) and with the full search it replaced (`translate_full_search`).
+  Microseconds ×10.
 
 ## Results
 
@@ -96,8 +100,9 @@ operator. Now:
 - memory timbres are translated when first played and cached (64 × 155 bytes) until a SysEx write to that
   timbre or a reset.
 
-Host (x86): 21.8 → 0.36 µs per translation. Not yet measured on the FM-1, where the old search probably took a
-few hundred µs or more of a 5.8 ms half each time it ran (an estimate, not a measurement).
+Host (x86): 21.8 → 0.36 µs per translation. On the FM-1, console `t` in a profile build times both (the full search
+is kept in profile builds for that); not yet measured. The old search probably took a few hundred µs or more of a
+5.8 ms half each time it ran (an estimate, not a measurement).
 
 ## Next experiments, in order
 

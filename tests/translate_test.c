@@ -101,7 +101,8 @@ static double pitch(int a, int len)
 
 /* best_ratio() looks at a few candidates; it must pick what trying every coarse/fine pair picks */
 void best_ratio(uint32_t want_q16, uint8_t *coarse, uint8_t *fine);
-static void best_ratio_search(uint32_t want_q16, uint8_t *coarse, uint8_t *fine)
+void best_ratio_search(uint32_t want_q16, uint8_t *coarse, uint8_t *fine);
+static void best_ratio_ref(uint32_t want_q16, uint8_t *coarse, uint8_t *fine)
 {
     uint32_t c, f, best_err = 0xFFFFFFFFu;
     *coarse = 1;
@@ -128,11 +129,29 @@ static void test_best_ratio(void)
     uint32_t w, differ = 0;
     for (w = 0; w < (70u << 16); w += 251) {          /* ratios 0 .. 70, about 18 000 of them */
         uint8_t c0, f0, c1, f1;
-        best_ratio_search(w, &c0, &f0);
+        best_ratio_ref(w, &c0, &f0);
         best_ratio(w, &c1, &f1);
         differ += c0 != c1 || f0 != f1;
     }
     CHECK(differ == 0);
+    /* and the in-tree copy of the full search, which the device's console 't' times, agrees too */
+    for (w = 0; w < (70u << 16); w += 4093) {
+        uint8_t c0, f0, c1, f1;
+        best_ratio_ref(w, &c0, &f0);
+        best_ratio_search(w, &c1, &f1);
+        differ += c0 != c1 || f0 != f1;
+    }
+    CHECK(differ == 0);
+    {
+        uint8_t t[MT32_TIMBRE_SIZE], a[MTV_FM_PATCH_SIZE], b[MTV_FM_PATCH_SIZE];
+        base_timbre(t);
+        t[TC_MUTE] = 15;                                 /* all four partials */
+        mtv_translate_timbre(t, a);
+        mtv_translate_full_search = 1;
+        mtv_translate_timbre(t, b);
+        mtv_translate_full_search = 0;
+        CHECK(memcmp(a, b, sizeof a) == 0);
+    }
 }
 
 int main(void)

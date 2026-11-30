@@ -6,4 +6,7 @@
 #include <stdint.h>
 #include "mtv_fm.h"
 void mtv_translate_timbre(const uint8_t *timbre, uint8_t *patch);
+#if defined(MTV_PROFILE) || defined(MTV_TRANSLATE_TESTING)
+extern int mtv_translate_full_search;   /* 1: fit frequency ratios by the old full search (for comparison) */
+#endif
 #endif
