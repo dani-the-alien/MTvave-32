@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Leaner FM operator loop: a packed Q12 sine table, one multiply for sine x gain, unrolled by two. 20-29 % fewer
+  instructions per operator-sample on the pi32v2 and a third fewer multiplies; accuracy against msfa
+  unchanged. `MTV_FM_EXACT=1` builds the previous maths for comparison.
+- docs/profiling.md: the first device measurements (XIP vs RAM: no difference; the FM engine is compute-bound).
+
 ## 1.0.1
 
 - New firmware identity `FM-1_326010001`: the `320` prefix 1.0.0 used belongs to DARK-1 on the firmware

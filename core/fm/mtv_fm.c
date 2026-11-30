@@ -97,8 +97,22 @@ static int16_t fm6_sine[1025];             /* filled from MTV_FM_SINE by mtv_fm_
 #define fm6_sine MTV_FM_SINE
 #endif
 
+#ifndef MTV_FM_EXACT
+static int32_t fm6_sinpk[1024];            /* see fm6_sin */
+#endif
+
 void mtv_fm_init(uint32_t sample_rate)
 {
+#ifndef MTV_FM_EXACT
+    {
+        uint32_t n;
+        for (n = 0; n < 1024u; n++) {
+            /* Q12 (the multiply below takes the sine to Q12 anyway), rounded, and the Q12 step to the next */
+            int32_t v = (MTV_FM_SINE[n] + 4) >> 3, d = ((MTV_FM_SINE[n + 1u] + 4) >> 3) - v;
+            fm6_sinpk[n] = (int32_t)(((uint32_t)(uint16_t)v << 16) | (uint16_t)d);
+        }
+    }
+#endif
 #ifdef MTV_HOT_RAM
     memcpy(fm6_sine, MTV_FM_SINE, sizeof fm6_sine);
 #endif
@@ -136,11 +150,22 @@ static inline int32_t fm6_freq(int32_t x)
 }
 /* sine of a Q24 phase (one cycle = 2^24), Q15 */
 
+#ifdef MTV_FM_EXACT
+/* the reference operator maths (MTV_FM_EXACT builds): two 16-bit loads and a subtract per sample */
 static inline __attribute__((always_inline)) int32_t fm6_sin(int32_t ph)
 {
     const int16_t *s = &fm6_sine[((uint32_t)ph >> 14) & 1023u];
     return s[0] + (((s[1] - s[0]) * (int32_t)(ph & 0x3FFF)) >> 14);
 }
+#else
+/* the sine in Q12 with its slope packed beside it: (value << 16) | (next - value), one 32-bit load per sample
+ * (fm6_sinpk, filled by mtv_fm_init from MTV_FM_SINE; the reference's table and interpolation, taken to Q12) */
+static inline __attribute__((always_inline)) int32_t fm6_sin(int32_t ph)
+{
+    int32_t e = fm6_sinpk[((uint32_t)ph >> 14) & 1023u];
+    return (e >> 16) + (((int32_t)(int16_t)e * (ph & 0x3FFF)) >> 14);
+}
+#endif
 
 /* ------------------------------------------------------------ envelope --- */
 typedef struct {                 /* msfa Env: level in Q24 log2 (2^24 = 6 dB) */
@@ -338,7 +363,11 @@ static int32_t fm6_lfo_sample(fm6_lfo_t *l)   /* 0..1, Q24; once a block */
     case 3:                                       /* square */
         return (int32_t)(((~l->phase) >> 7) & (1u << 24));
     case 4:                                       /* sine */
-        return (1 << 23) + fm6_sin((int32_t)(l->phase >> 8)) * 256;
+        {                                     /* (the Q15 table: fm6_sin is Q12 in the fast build) */
+            const int16_t *t = &MTV_FM_SINE[((l->phase >> 8) >> 14) & 1023u];
+            int32_t sv = t[0] + (((t[1] - t[0]) * (int32_t)((l->phase >> 8) & 0x3FFF)) >> 14);
+            return (1 << 23) + sv * 256;
+        }
     case 5:                                       /* sample and hold (msfa's LCG; deterministic) */
         if (l->phase < l->delta)
             l->rnd = (uint8_t)((l->rnd * 179 + 17) & 0xff);
@@ -396,6 +425,7 @@ typedef struct {                 /* msfa FmOpParams */
 
 #define FM6_THRESH 1120          /* msfa kLevelThresh: an operator below it on both block ends is skipped */
 
+#ifdef MTV_FM_EXACT
 /* (s * g) >> 15 for a Q15 sine (|s| <= 32767) and a gain 0 <= g < 2^28, with 32-bit multiplies only: no
  * inline 64-bit multiply among the sine table's 16-bit loads (felucca-bsp docs/CPU.md). Equal to the
  * 64-bit form within one unit of Q24. */
@@ -403,13 +433,44 @@ static inline __attribute__((always_inline)) int32_t fm6_mulg(int32_t s, int32_t
 {
     return ((s * (g >> 13)) >> 2) + ((s * (g & 8191)) >> 15);
 }
+#else
+/* Q12 sine (|s| <= 4096) x gain in 2^-9 steps (g9 = g >> 9 <= 2^19: gains stay below 2^28 + 16, fm6_exp2 of
+ * at most 3 << 24 and the block's ramp rounding by at most 16), >> 3: the reference's (s15 * g) >> 15 with one
+ * 32-bit multiply that can't overflow. Error about 2^-12 of the operator's own level (-72 dB), plus at most
+ * 2^9 x 2^12 >> 12 = 512 of 2^24 (-90 dB of full scale). */
+static inline __attribute__((always_inline)) int32_t fm6_mulg9(int32_t s12, int32_t g9)
+{
+    return (s12 * g9) >> 3;
+}
+#define fm6_mulg(s12, g) fm6_mulg9((s12), (g) >> 9)
+#endif
 
+#ifdef MTV_FM_EXACT
 #define FM6_OP_LOOP(PH, STORE)                                                  \
     for (i = 0; i < FM6_N; i++) {                                               \
         g += dg;                                                                \
+        k = i;                                                                  \
         out[i] STORE fm6_mulg(fm6_sin(PH), g);                                  \
         phase = (int32_t)((uint32_t)phase + (uint32_t)freq);                    \
     }
+#else
+/* unrolled by two (FM6_N is even): the second sample's loads can overlap the first one's multiplies. The gain
+ * ramps in 2^-9 steps (g9, dg9: see fm6_mulg9) so no sample shifts it */
+#define FM6_OP_LOOP(PH, STORE)                                                  \
+    for (i = 0; i < FM6_N; i += 2) {                                            \
+        int32_t s0, s1;                                                         \
+        k = i;                                                                  \
+        s0 = fm6_sin(PH);                                                       \
+        phase = (int32_t)((uint32_t)phase + (uint32_t)freq);                    \
+        k = i + 1u;                                                             \
+        s1 = fm6_sin(PH);                                                       \
+        phase = (int32_t)((uint32_t)phase + (uint32_t)freq);                    \
+        g9 += dg9;                                                              \
+        out[i] STORE fm6_mulg9(s0, g9);                                         \
+        g9 += dg9;                                                              \
+        out[i + 1] STORE fm6_mulg9(s1, g9);                                     \
+    }
+#endif
 /* MTV_HOT_RAM (a device build option): the inner loops run from RAM, and the sine table is read from RAM, instead
  * of from XIP flash through its cache */
 #ifdef MTV_HOT_RAM
@@ -428,12 +489,17 @@ static inline void *fm6_far(void *p) { void *volatile q = p; return q; }
 static FM6_HOT void fm6_op_run(int32_t *out, const int32_t *in, int32_t phase, int32_t freq,
                                     int32_t g1, int32_t g2, int add)
 {
+#ifdef MTV_FM_EXACT
     int32_t dg = (g2 - g1 + (FM6_N >> 1)) >> FM6_LG_N, g = g1;
-    uint32_t i;
+#else
+    /* the reference's ramp g1 + n * dg, in 2^-9 steps: the same end points within one step */
+    int32_t g9 = g1 >> 9, dg9 = ((g2 >> 9) - g9 + (FM6_N >> 1)) >> FM6_LG_N;
+#endif
+    uint32_t i, k;
     if (in && add)
-        FM6_OP_LOOP((int32_t)((uint32_t)phase + (uint32_t)in[i]), +=)
+        FM6_OP_LOOP((int32_t)((uint32_t)phase + (uint32_t)in[k]), +=)
     else if (in)
-        FM6_OP_LOOP((int32_t)((uint32_t)phase + (uint32_t)in[i]), =)
+        FM6_OP_LOOP((int32_t)((uint32_t)phase + (uint32_t)in[k]), =)
     else if (add)
         FM6_OP_LOOP(phase, +=)
     else

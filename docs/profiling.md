@@ -55,12 +55,23 @@ Measured on an FM-1 (v1.0.1 profile builds, 2026-11-30). `b`: best of ten, four 
 - At 16 voices: ~16 × 28 µs × 8 blocks ≈ 3.6 ms + ~0.4 ms rest ≈ 70 % of the 5.8 ms half, matching the ~78 % peaks
   seen in a busy Sierra game once interrupt overhead is counted.
 
+## The leaner operator loop (default since this change; `MTV_FM_EXACT=1` builds the reference maths)
+
+- The sine table holds Q12 values with the step to the next entry packed beside them: one 32-bit load per sample
+  instead of two 16-bit loads and a subtract.
+- One 32-bit multiply for sine x gain instead of the exact two-part split: the sine in Q12, the gain in 2^-9
+  steps (it can't overflow for any gain the engine makes); error about 2^-12 of the operator's level (−72 dB).
+  The block's gain ramp runs in those steps, so no sample shifts it.
+- The loop is unrolled by two.
+- The msfa oracle comparison is unchanged (every render within limits; RMS and band differences as before).
+
+Per-sample instruction counts in the pi32v2 build (exact → lean): modulated operators 26 → 19.5 and 24 → 19.5,
+carriers without input 24 → 17 and 22 → 17, the feedback operator 32 → 26; multiplies 3 → 2 in each.
+Device measurement: pending (profile build, `b` and `f` as above).
+
 ## Next experiments, in order
 
-1. Fewer and better-scheduled instructions in the operator loop: a one-multiply gain (drop the low half of the
-   split; about −84 dB of error, checked against the msfa oracle), a sine table with stored slopes (one load
-   instead of two, no subtraction), and the loop unrolled by two to hide multiply and load latency. Expected
-   25–35 % less FM time.
+1. Measure the lean loop on the device.
 2. A cheaper reverb if it matters after that.
 3. The second core rendering half the voices (beta in the BSP; the FM engine's buses would have to become
    per-core): roughly double the capacity, for 24–32 voices.
