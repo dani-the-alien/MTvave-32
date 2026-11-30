@@ -83,6 +83,22 @@ Measured on the FM-1 (profile build, 2026-11-30):
 multiply to interpolate, multiply by the gain, accumulate), so multiply latency, not the instruction count,
 now sets the pace. At 16 voices the saving is ~0.6 ms of every 5.8 ms half (~10 points of CPU).
 
+## LA→FM translation
+
+Translating an uploaded timbre runs in the audio interrupt: on timbre temp writes, on program changes to a memory
+timbre, and (before this change) on every note of a drum key that plays a memory timbre. Almost all of its cost was
+the frequency-ratio fit, which tried all 32 × 100 DX7 coarse/fine pairs with two divisions each, for each
+operator. Now:
+
+- the fit tries only the coarse values that can be closest (about want/2 to want + 1) and, for each, the fine
+  values on either side of the target: a few divisions, and the same answer as the full search (checked over
+  ratios 0–70 in `tests/translate_test.c`);
+- memory timbres are translated when first played and cached (64 × 155 bytes) until a SysEx write to that
+  timbre or a reset.
+
+Host (x86): 21.8 → 0.36 µs per translation. Not yet measured on the FM-1, where the old search probably took a
+few hundred µs or more of a 5.8 ms half each time it ran (an estimate, not a measurement).
+
 ## Next experiments, in order
 
 1. Overlap the two unrolled samples explicitly (software-pipeline the loads and multiplies), if the compiler

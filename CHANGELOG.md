@@ -6,6 +6,10 @@
   instructions per operator-sample on the pi32v2 and a third fewer multiplies; accuracy against msfa
   unchanged. Measured on the FM-1: 13–16 % less time per voice-block (about 30 → 25.5 µs); `MTV_FM_EXACT=1`
   builds the previous maths for comparison.
+- Cheaper LA→FM translation, which runs in the audio interrupt: memory timbres are translated once and
+  cached until they're written again (program changes and drum keys that play a memory timbre no longer
+  translate on every note), and the frequency-ratio fit computes its answer from a few candidates instead of
+  trying all 3200 coarse/fine pairs (same result; host: 21.8 → 0.36 µs per translation).
 - docs/profiling.md: the first device measurements (XIP vs RAM: no difference; the FM engine is compute-bound).
 
 ## 1.0.1

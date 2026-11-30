@@ -175,6 +175,25 @@ static void test_timbre_upload(void)
     SEND(0x92, 62, 100);
     CHECK(memcmp(stub_log.last_patch + MTV_FM_P_NAME, "TempEdit  ", 10) == 0);
     SEND(0xB2, 123, 0);
+    /* memory timbres are translated once and cached: rewriting one (here just its name) must be heard at
+     * the next program change, and on a drum key that plays it */
+    send_dt1(MT32_ADDR(8, 3 * 2, 0), (const uint8_t *)"Rewritten ", 10);
+    SEND(0xC2, 20, 0x92, 60, 100);
+    CHECK(memcmp(stub_log.last_patch + MTV_FM_P_NAME, "Rewritten ", 10) == 0);
+    {
+        static const uint8_t rs[4] = { 3, 100, 7, 0 };   /* key 36 -> memory timbre 3 */
+        send_dt1(MT32_ADDR(3, 1, 0x10) + 4 * (36 - 24), rs, 4);
+    }
+    SEND(0x99, 36, 100);
+    CHECK(memcmp(stub_log.last_patch + MTV_FM_P_NAME, "Rewritten ", 10) == 0);
+    send_dt1(MT32_ADDR(8, 3 * 2, 0), (const uint8_t *)"DrumAgain ", 10);
+    SEND(0x99, 36, 100);
+    CHECK(memcmp(stub_log.last_patch + MTV_FM_P_NAME, "DrumAgain ", 10) == 0);
+    /* and a reset forgets them (timbre memory goes back to its defaults) */
+    mtv_synth_reset(); run(1);
+    SEND(0xC2, 20, 0x92, 60, 100);
+    CHECK(memcmp(stub_log.last_patch + MTV_FM_P_NAME, "DrumAgain ", 10) != 0);
+    SEND(0xB2, 123, 0, 0xB9, 123, 0);
 }
 
 static void test_rhythm(void)

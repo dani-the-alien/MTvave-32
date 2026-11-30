@@ -42,4 +42,4 @@ patches:
 tools: $(BUILD)/midi2wav
 
 $(BUILD)/translate_test: tests/translate_test.c core/src/mtv_translate.c $(FM_SRC) | $(BUILD)
-	$(CC) $(CPPFLAGS) $(CFLAGS) -o $@ $^ -lm
+	$(CC) $(CPPFLAGS) $(CFLAGS) -DMTV_TRANSLATE_TESTING -o $@ $^ -lm
