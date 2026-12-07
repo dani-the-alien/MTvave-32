@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: MIT */
+/* Copyright (c) 2026 the MTvave-32 authors */
 /* MTvave-32 firmware version and the identity the updater sees.
  * MTV_FW_ID is what chip/ota.c answers to the installer's handshake and what the package carries
  * (tools/fm1pkg.py --product, set from this file by device/build.sh): "FM-1_" and digits. M-UPGRADE 3.11

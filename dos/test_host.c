@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: MIT */
+/* Copyright (c) 2026 the MTvave-32 authors */
 /*
  * test_host.c - host (Linux/macOS/Windows) harness for the portable part
  * of MTVTEST.  Builds tests.c, timbres.c and mtvmidi.c with a normal C

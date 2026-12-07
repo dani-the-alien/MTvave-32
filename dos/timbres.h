@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: MIT */
+/* Copyright (c) 2026 the MTvave-32 authors */
 /*
  * timbres.h - hand-authored MT-32 timbres used by MTVTEST.
  * MIT licensed, part of MTvave-32.

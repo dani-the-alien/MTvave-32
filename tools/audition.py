@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
+# Copyright (c) 2026 the MTvave-32 authors
 """Render every preset (a short phrase each) and every rhythm sound through build/midi2wav and
 report level, length and brightness per sound, flagging outliers. Optionally writes the WAVs.
 

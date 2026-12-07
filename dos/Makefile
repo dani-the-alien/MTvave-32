@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 the MTvave-32 authors
 # MTVTEST build (GNU make on a Linux/macOS host).
 #
 #   make WATCOM=/path/to/open-watcom-v2      -> build/MTVTEST.EXE
@@ -66,7 +68,7 @@ $(B)/test_host: $(HOST_SRC) $(HDRS) | $(B)
 check: $(B)/test_host
 	$(B)/test_host /SELFTEST
 	mkdir -p $(B)/logs_host
-	for t in 1 2 3 4 5 6 7 8 9 10; do \
+	for t in 1 2 3 4 5 6 7 8 9 10 11 12; do \
 	    $(B)/test_host /T:$$t /DUMP:$(B)/logs_host/T$$t.LOG || exit 1; done
 	$(B)/test_host /T:3 /ALT /DUMP:$(B)/logs_host/T3ALT.LOG
 	$(B)/test_host /T:9 /DELAY:0 /DUMP:$(B)/logs_host/T9D0.LOG

@@ -36,7 +36,7 @@ affiliated with or endorsed by Roland, M-VAVE or JieLi.
   extra notes steal older ones. Profiling and optimisation are ongoing (`docs/profiling.md`).
 - **The power-on part programs** and the CM-32L sound-effect key positions were set from memory of
   the MT-32 rather than from Roland's documentation.
-- **Not yet checked on hardware:** MTVTEST tests 4, 5, 6, 8 and 9, the 3.5 mm TRS MIDI input,
+- **Not yet checked on hardware:** MTVTEST tests 4, 5, 6, 8, 9, 11 and 12, the 3.5 mm TRS MIDI input,
   RQ1 (parameter read-back), the USB audio option, and the labels of three buttons (volume −/+ and
   display layout: FX, SEL and HOME are best guesses).
 - **On the FM-1's built-in speaker** the kick drum has little low end; use headphones or line out

@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: MIT */
+/* Copyright (c) 2026 the MTvave-32 authors */
 /* MTvave-32 front panel keys: what each button does. Portable (host-tested): the firmware passes the
  * debounced key state of fm1_input.h (fm1_in.buttons, fm1_in.notes) and the time; keys_step() sends
  * MIDI through the callback (into the device's local MIDI queue: never straight into the synth) and

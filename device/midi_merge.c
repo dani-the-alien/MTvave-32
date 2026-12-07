@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: MIT */
+/* Copyright (c) 2026 the MTvave-32 authors */
 /* MTvave-32 MIDI input merge and USB-MIDI output packing: see midi_merge.h. */
 #include "midi_merge.h"
 

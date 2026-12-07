@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: MIT */
+/* Copyright (c) 2026 the MTvave-32 authors */
 #include <string.h>
 #include "mt32_mem.h"
 #include "mtv_patches.h"

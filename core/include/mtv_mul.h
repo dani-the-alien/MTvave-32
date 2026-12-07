@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: MIT */
+/* Copyright (c) 2026 the MTvave-32 authors */
 /* 64-bit products, kept out of line.
  *
  * On the FM-1's pi32v2, an inline 32x32->64 multiply among 16-bit (and, rarely, 32-bit) loads now and

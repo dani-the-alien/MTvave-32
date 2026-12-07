@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: MIT */
+/* Copyright (c) 2026 the MTvave-32 authors */
 /*
  * tests.h - the MTVTEST test catalogue (portable, no DOS dependencies).
  * MIT licensed, part of MTvave-32.
@@ -5,7 +7,7 @@
 #ifndef TESTS_H
 #define TESTS_H
 
-#define NUM_TESTS 10
+#define NUM_TESTS 12
 
 struct test_opts {
     const char *text;   /* test 1 display string (NULL = default)       */

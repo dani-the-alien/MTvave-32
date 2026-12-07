@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: MIT */
+/* Copyright (c) 2026 the MTvave-32 authors */
 /* midi2wav: render MIDI through the MTvave-32 synth to a WAV file, on the host.
  *
  *   midi2wav [-r rate] [-t tail_s] [-l 1-8] in.mid|in.log out.wav

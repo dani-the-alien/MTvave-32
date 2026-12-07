@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+// Copyright (c) 2026 the MTvave-32 authors
 // Stub of MTS-ESP's client header for tests/fm_oracle.cpp (no MTS master: standard tuning).
 #pragma once
 struct MTSClient;

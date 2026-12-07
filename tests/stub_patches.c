@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: MIT */
+/* Copyright (c) 2026 the MTvave-32 authors */
 /* Stub sound set: preset n's patch name starts with byte n (so tests can tell which preset a
  * voice was started from); rhythm r's with 0x80 | r; every key maps to rhythm sound key % 30. */
 #include "mtv_patches.h"

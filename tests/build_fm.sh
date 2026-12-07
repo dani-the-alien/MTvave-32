@@ -1,5 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT
+# Copyright (c) 2026 the MTvave-32 authors
 # Build and run the FM engine tests (core/fm).
 #
 #   tests/build_fm.sh [render_dir]

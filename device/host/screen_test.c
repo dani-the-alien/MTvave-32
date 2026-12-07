@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: MIT */
+/* Copyright (c) 2026 the MTvave-32 authors */
 /* Host check of the device layer's portable parts: the screen (rendered into a 240 x 240 RGB565 framebuffer
  * and written as PNG screenshots), the key mapping and the MIDI merge.
  *

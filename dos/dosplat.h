@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: MIT */
+/* Copyright (c) 2026 the MTvave-32 authors */
 /*
  * dosplat.h - DOS platform layer: 1 kHz PIT timer, MPU-401 UART, keyboard.
  * MIT licensed, part of MTvave-32.

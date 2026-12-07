@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: MIT */
+/* Copyright (c) 2026 the MTvave-32 authors */
 /*
  * dosplat.c - DOS platform layer for MTVTEST (OpenWatcom, 16-bit real mode).
  *

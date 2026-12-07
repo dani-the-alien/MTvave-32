@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 the MTvave-32 authors
 # Run MTVTEST.EXE inside a headless DOSBox and validate the logs.
 #
 #   sh tools/run_dosbox.sh [build-dir]
@@ -55,7 +57,7 @@ run_box() { # $1 dir, $2 mpu mode
 # ---- 1. dump runs -------------------------------------------------------
 {
     echo "@echo off"
-    for t in 1 2 3 4 5 6 7 8 9 10; do
+    for t in 1 2 3 4 5 6 7 8 9 10 11 12; do
         echo "MTVTEST /T:$t /DUMP:T$t.LOG > T$t.TXT"
     done
     echo "MTVTEST /T:3 /ALT /DUMP:T3ALT.LOG > T3ALT.TXT"
@@ -66,7 +68,7 @@ run_box() { # $1 dir, $2 mpu mode
 run_box "$RUN/dump" none
 
 "$B/test_host" /T:1 "/TEXT:Hello from DOS!" /DUMP:"$B/logs_host/T1TXT.LOG" >/dev/null
-for t in 1 2 3 4 5 6 7 8 9 10; do
+for t in 1 2 3 4 5 6 7 8 9 10 11 12; do
     "$B/test_host" /T:$t /DUMP:"$B/logs_host/T$t.LOG" >/dev/null
 done
 "$B/test_host" /T:3 /ALT /DUMP:"$B/logs_host/T3ALT.LOG" >/dev/null
@@ -74,7 +76,7 @@ done
 
 fail=0
 echo "== DOSBox /DUMP logs vs host harness =="
-for f in T1 T1TXT T2 T3 T3ALT T4 T5 T6 T7 T8 T9 T9D0 T10; do
+for f in T1 T1TXT T2 T3 T3ALT T4 T5 T6 T7 T8 T9 T9D0 T10 T11 T12; do
     d=$(find "$RUN/dump" -maxdepth 1 -iname "$f.LOG" | head -1)
     if [ -z "$d" ]; then echo "  $f: missing from DOSBox run"; fail=1; continue; fi
     if tr -d '\r' < "$d" | cmp -s - "$B/logs_host/$f.LOG"; then

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
+# Copyright (c) 2026 the MTvave-32 authors
 """Compare the FM engine's renders (from fm_test <dir>) with Dexed's msfa (tests/fm_oracle.cpp).
 
     fm_compare.py <fm_oracle binary> <render dir>

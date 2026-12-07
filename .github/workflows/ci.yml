@@ -86,6 +86,7 @@ jobs:
           export JIELI_TOOLCHAIN="$(ls -d ~/.jieli/jieli-linux-toolchains-* | tail -1)" AC79_SDK=~/.jieli/ac79-sdk
           MTV_RELEASE=1 device/build.sh
           device/build.sh
+          MTV_PROFILE=1 device/build.sh
           ls -la device/build/*.fwsc
       - name: Package
         run: |
@@ -107,6 +108,11 @@ jobs:
         with:
           name: firmware-${{ github.sha }}
           path: fw/
+      # the profile build (console f, b, t: docs/profiling.md) for measuring; not attached to releases
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firmware-profile-${{ github.sha }}
+          path: device/build/mtvave32-prof-dev.fwsc
 
   release-assets:
     # On a published GitHub release: attach the firmware and MTVTEST.EXE built from the release's commit

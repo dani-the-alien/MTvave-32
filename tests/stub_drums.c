@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: MIT */
+/* Copyright (c) 2026 the MTvave-32 authors */
 /* Stub sampled drums for synth-layer tests: rhythm sounds 12 and 13 have short samples (a decaying
  * square, mu-law), the rest have none (so they play FM). */
 #include "mtv_drums.h"

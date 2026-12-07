@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: MIT */
+/* Copyright (c) 2026 the MTvave-32 authors */
 /* The MT-32's parameter memory as SysEx sees it: regions, field offsets, value limits.
  *
  * Addresses on the wire are three 7-bit bytes; inside we use the linear form

@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: MIT */
+/* Copyright (c) 2026 the MTvave-32 authors */
 /* MTvave-32 synth: an MT-32-flavoured MIDI sound module on top of the FM engine.
  *
  * Threading model (the same on the FM-1 and on the host):

@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: MIT */
+/* Copyright (c) 2026 the MTvave-32 authors */
 #ifndef STUB_FM_H
 #define STUB_FM_H
 #include <stdint.h>

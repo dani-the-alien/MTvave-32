@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: MIT */
+/* Copyright (c) 2026 the MTvave-32 authors */
 /* MTvave-32 synth layer: MIDI in, MT-32 SysEx and parameter memory, parts, voice allocation
  * under the partial-reserve rules, mixing, reverb, the display. See mtv_synth.h for threading. */
 #include <string.h>
@@ -69,6 +70,10 @@ typedef struct {
 } voice_t;
 
 static mt32_mem_t mem;
+/* memory timbres translated to FM, done when first played and kept until the timbre is written again:
+ * program changes and drum hits on memory timbres copy a patch instead of translating each time */
+static uint8_t timbre_fm[64][MTV_FM_PATCH_SIZE];
+static uint8_t timbre_fm_ok[64];
 static part_t parts[MTV_NPARTS];
 static voice_t voices[MTV_NVOICES];
 static uint32_t age_counter;
@@ -97,6 +102,15 @@ static mtv_ui_t ui;
 
 /* --------------------------------------------------------------- helpers --- */
 
+static const uint8_t *memory_timbre_patch(uint32_t t)
+{
+    if (!timbre_fm_ok[t]) {
+        mtv_translate_timbre(mem.timbres[t], timbre_fm[t]);
+        timbre_fm_ok[t] = 1;
+    }
+    return timbre_fm[t];
+}
+
 static void load_part_sound(uint32_t p)
 {
     part_t *pt = &parts[p];
@@ -112,7 +126,7 @@ static void load_part_sound(uint32_t p)
         memcpy(mem.timbre_temp[p] + TC_NAME, mtv_preset_name[g * 64u + n], 10);
     } else if (g == 2) {
         memcpy(mem.timbre_temp[p], mem.timbres[n], MT32_TIMBRE_SIZE);
-        mtv_translate_timbre(mem.timbre_temp[p], pt->patch);
+        memcpy(pt->patch, memory_timbre_patch(n), MTV_FM_PATCH_SIZE);   /* = translating timbre temp */
     } else {
         uint32_t r = n < MTV_N_RHYTHM ? n : 0;
         memcpy(pt->patch, mtv_rhythm_patch[r], MTV_FM_PATCH_SIZE);
@@ -236,7 +250,6 @@ static void note_on(uint32_t p, uint32_t key, uint32_t vel)
     const uint8_t *src;
     uint32_t fm_note = key, i, reverb;
     uint8_t rl = 100, rp = 7;
-    uint8_t tmp_patch[MTV_FM_PATCH_SIZE];
     voice_t *v;
 
     if (p == MTV_RHYTHM_PART) {
@@ -249,8 +262,7 @@ static void note_on(uint32_t p, uint32_t key, uint32_t vel)
         if (t >= 64u + MTV_N_RHYTHM || t == 127u)
             return;
         if (t < 64u) {                    /* a memory timbre on a drum key */
-            mtv_translate_timbre(mem.timbres[t], tmp_patch);
-            src = tmp_patch;
+            src = memory_timbre_patch(t);
             fm_note = 60;
         } else if (t - 64u < MTV_N_DRUMS && mtv_drum[t - 64u].length) {
             pcm_on(t - 64u, vel, rh[RH_LEVEL], rh[RH_PAN], rh[RH_REVERB]);   /* a sampled drum */
@@ -369,6 +381,10 @@ static void on_touch(void *ctx, mt32_region_t r, uint32_t first, uint32_t last)
         for (i = first; i <= last && i < 8; i++)
             mtv_translate_timbre(mem.timbre_temp[i], parts[i].patch);
         break;
+    case MR_TIMBRES:
+        for (i = first; i <= last && i < 64; i++)
+            timbre_fm_ok[i] = 0;        /* translated again when next played */
+        break;
     case MR_SYSTEM:
         apply_system();
         break;
@@ -385,7 +401,7 @@ static void on_touch(void *ctx, mt32_region_t r, uint32_t first, uint32_t last)
         mtv_synth_reset();
         break;
     default:
-        break;                          /* patch / timbre memory: used at the next program change */
+        break;                          /* patch memory: used at the next program change */
     }
 }
 
@@ -564,6 +580,7 @@ void mtv_synth_reset(void)
 {
     uint32_t p;
     mt32_mem_defaults(&mem);
+    memset(timbre_fm_ok, 0, sizeof timbre_fm_ok);
     memset(voices, 0, sizeof voices);
     pcm_init();
     for (p = 0; p < MTV_NPARTS; p++) {

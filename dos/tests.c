@@ -1,5 +1,7 @@
+/* SPDX-License-Identifier: MIT */
+/* Copyright (c) 2026 the MTvave-32 authors */
 /*
- * tests.c - the ten MTVTEST tests.  Portable C89: only talks to the
+ * tests.c - the twelve MTVTEST tests.  Portable C89: only talks to the
  * mtvmidi layer, so the host harness (test_host.c) produces exactly the
  * same message stream as MTVTEST.EXE /DUMP.
  *
@@ -25,7 +27,9 @@ static const char *const names[NUM_TESTS] = {
     "System area: reverb, volume, reserve, assign",
     "Controllers, pitch bend, bender range",
     "SysEx stress (no delay) then phrase",
-    "Demo tune (parts 1-4 + rhythm)"
+    "Demo tune (parts 1-4 + rhythm)",
+    "LA coverage: 13 structures + 8 features",
+    "Upload storm: 64 timbres, memory-timbre drums"
 };
 
 const char *test_name(int n)
@@ -753,6 +757,310 @@ static void t_demo(void)
     mt_display(demo_text[0]);
 }
 
+
+/* ------------------------------------------------------------------ */
+/* Timbres built in code for tests 11 and 12: a plain partial, changed  */
+/* field by field.  Offsets inside a 58-byte partial block:             */
+/* ------------------------------------------------------------------ */
+#define P_COARSE    0
+#define P_FINE      1
+#define P_KEYF      2
+#define P_WAVE      4
+#define P_PCM       5
+#define P_PE_DEPTH  8
+#define P_PE_T1    11
+#define P_PE_L0    15
+#define P_PE_L1    16
+#define P_LFO_RATE 20
+#define P_LFO_DEPTH 21
+#define P_CUTOFF   23
+#define P_RESO     24
+#define P_TVF_DEPTH 28
+#define P_TVF_T1   32
+#define P_TVF_L1   37
+#define P_TVF_SUS  40
+#define P_LEVEL    41
+#define P_VELO     42
+#define P_BIAS_PT1 43
+#define P_BIAS_LV1 44
+#define P_TVA_T1   49
+#define P_TVA_L1   54
+#define P_TVA_SUS  57
+
+static void la_partial(unsigned char *p, int coarse, int fine, int wave, int pcm, int cutoff, int level)
+{
+    static const unsigned char base[MT_PARTIAL_SIZE] = {
+        36, 50, 11, 1, 1, 0, 50, 7,                          /* WG: saw at key pitch   */
+        0, 0, 0, 0, 0, 0, 0, 50, 50, 50, 50, 50,             /* P-ENV: flat            */
+        50, 0, 30,                                           /* P-LFO: off             */
+        70, 4, 8, 64, 7, 20, 30, 0, 0,                       /* TVF                    */
+        0, 10, 30, 40, 20, 100, 80, 70, 65,
+        90, 40, 64, 12, 64, 12, 0, 0,                        /* TVA                    */
+        0, 10, 20, 30, 20, 100, 92, 88, 85
+    };
+    memcpy(p, base, MT_PARTIAL_SIZE);
+    p[P_COARSE] = (unsigned char)coarse;
+    p[P_FINE] = (unsigned char)fine;
+    p[P_WAVE] = (unsigned char)wave;
+    p[P_PCM] = (unsigned char)pcm;
+    p[P_CUTOFF] = (unsigned char)cutoff;
+    p[P_LEVEL] = (unsigned char)level;
+}
+
+/* the 14-byte common block: name (padded to 10), structures, mute, envelope mode */
+static void la_common(unsigned char *img, const char *name, int s12, int s34, int mute, int mode)
+{
+    int i;
+    for (i = 0; i < 10; i++)
+        img[i] = (unsigned char)(*name ? *name++ : ' ');
+    img[10] = (unsigned char)s12;
+    img[11] = (unsigned char)s34;
+    img[12] = (unsigned char)mute;
+    img[13] = (unsigned char)mode;
+}
+
+static unsigned char *la_part(unsigned char *img, int k)
+{
+    return img + MT_COMMON_SIZE + k * MT_PARTIAL_SIZE;
+}
+
+/* ------------------------------------------------------------------ */
+/* 11. LA coverage                                                      */
+/* ------------------------------------------------------------------ */
+/* Structure n (0-12) on both partial pairs, all four partials on: a saw and
+ * a square an octave up in pair 1, a fifth and two octaves up (quieter) in
+ * pair 2.  The PCM wave numbers only matter where the structure makes a
+ * partial PCM. */
+static void la_structure(int n, unsigned char *img)
+{
+    char name[11];
+    sprintf(name, "Struct %2d", n + 1);
+    la_common(img, name, n, n, 0x0F, 0);
+    la_partial(la_part(img, 0), 36, 50, 1, 2 * n, 60, 90);
+    la_partial(la_part(img, 1), 48, 52, 0, 2 * n + 1, 70, 80);
+    la_partial(la_part(img, 2), 43, 50, 1, 30 + n, 55, 60);
+    la_partial(la_part(img, 3), 60, 48, 0, 60 + n, 65, 55);
+}
+
+#define LA_FEATURES 8
+static const char *const la_feature_name[LA_FEATURES] = {
+    "PitchEnv", "Vibrato", "FiltSweep", "VeloSens",
+    "NoSustain", "FixedPitch", "Resonant", "KeyBias"
+};
+
+/* One feature per timbre, on two partials (saw + square an octave up). */
+static void la_feature(int n, unsigned char *img)
+{
+    unsigned char *a = la_part(img, 0), *b = la_part(img, 1);
+    int k;
+    la_common(img, la_feature_name[n], 0, 0, 0x03, n == 4 ? 1 : 0);
+    la_partial(a, 36, 50, 1, 0, 60, 90);
+    la_partial(b, 48, 50, 0, 0, 65, 70);
+    la_partial(la_part(img, 2), 36, 50, 1, 0, 60, 0);
+    la_partial(la_part(img, 3), 36, 50, 1, 0, 60, 0);
+    for (k = 0; k < 2; k++) {
+        unsigned char *p = k ? b : a;
+        switch (n) {
+        case 0:     /* pitch swoops up from below over ~0.5 s */
+            p[P_PE_DEPTH] = 10; p[P_PE_T1] = 45; p[P_PE_L0] = 0; p[P_PE_L1] = 50;
+            break;
+        case 1:     /* deep, fast vibrato, always on */
+            p[P_LFO_RATE] = 75; p[P_LFO_DEPTH] = 70;
+            break;
+        case 2:     /* a dark filter that opens slowly and closes again */
+            p[P_CUTOFF] = 15; p[P_TVF_DEPTH] = 100;
+            p[P_TVF_T1] = 70; p[P_TVF_T1 + 1] = 60; p[P_TVF_T1 + 2] = 60;
+            p[P_TVF_L1] = 100; p[P_TVF_L1 + 1] = 70; p[P_TVF_L1 + 2] = 40; p[P_TVF_SUS] = 20;
+            break;
+        case 3:     /* level follows velocity fully */
+            p[P_VELO] = 100;
+            break;
+        case 4:     /* envelope mode "no sustain" plus a decaying TVA: a pluck */
+            p[P_TVA_T1 + 1] = 40; p[P_TVA_T1 + 2] = 50;
+            p[P_TVA_L1 + 1] = 40; p[P_TVA_L1 + 2] = 0; p[P_TVA_SUS] = 0;
+            break;
+        case 5:     /* pitch key follow 0: every key plays the same pitch */
+            p[P_KEYF] = 0;
+            break;
+        case 6:     /* strong resonance on a moving filter */
+            p[P_CUTOFF] = 35; p[P_RESO] = 30; p[P_TVF_DEPTH] = 60;
+            break;
+        case 7:     /* TVA bias: quieter towards the top of the keyboard */
+            p[P_BIAS_PT1] = 64; p[P_BIAS_LV1] = 0;
+            break;
+        }
+    }
+}
+
+static void la_phrase(int ch, int long_notes)
+{
+    static const int arp[4] = { 48, 55, 60, 67 };
+    int i;
+    for (i = 0; i < 4 && !mt_abort; i++)
+        play(ch, arp[i], 100, long_notes ? 500 : 220, 40);
+    if (!mt_abort)
+        chord(ch, c_major, 3, long_notes ? 1600 : 800, 400);
+}
+
+static void t_la_coverage(void)
+{
+    unsigned char img[MT_TIMBRE_SIZE], buf[8 * 8];
+    char line[24];
+    int i;
+
+    printf("A: structures 1-13, each into part 1's timbre temp (04 00 00) and\n"
+           "   played on channel 2: all four partials, both pairs in that structure.\n");
+    for (i = 0; i < 13 && !mt_abort; i++) {
+        la_structure(i, img);
+        sprintf(line, "LA structure %d", i + 1);
+        printf("  %s\n", line);
+        mt_display(line);
+        mt_dt1(mt_timbre_temp_addr(0), img, MT_TIMBRE_SIZE);
+        la_phrase(2, 0);
+    }
+
+    if (!mt_abort) {
+        printf("B: one feature per timbre, into memory timbres 16-23, patches %d-%d:\n",
+               PATCH_BASE, PATCH_BASE + 7);
+        for (i = 0; i < LA_FEATURES; i++) {
+            la_feature(i, img);
+            mt_dt1(mt_timbre_mem_addr(16 + i), img, MT_TIMBRE_SIZE);
+        }
+        for (i = 0; i < 8; i++)
+            mt_patch_for_mem_timbre(16 + i, 1, buf + i * 8);
+        mt_dt1(mt_patch_mem_addr(PATCH_BASE), buf, sizeof buf);
+    }
+    for (i = 0; i < LA_FEATURES && !mt_abort; i++) {
+        static const int keys[5] = { 36, 48, 60, 72, 84 };
+        static const int vels[3] = { 20, 64, 127 };
+        int k;
+        sprintf(line, "LA %s", la_feature_name[i]);
+        printf("  program %d: %s\n", PATCH_BASE + i, la_feature_name[i]);
+        mt_display(line);
+        mt_program(2, PATCH_BASE + i);
+        if (i == 3) {                   /* velocity: soft, medium, loud */
+            for (k = 0; k < 3 && !mt_abort; k++)
+                play(2, 60, vels[k], 500, 150);
+        } else if (i == 5 || i == 7) {  /* across the keyboard */
+            for (k = 0; k < 5 && !mt_abort; k++)
+                play(2, keys[k], 100, 400, 100);
+        } else {
+            la_phrase(2, i == 0 || i == 1 || i == 2 || i == 6);
+        }
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/* 12. upload storm                                                     */
+/* ------------------------------------------------------------------ */
+/* Memory timbre n for the storm, in one of two versions: 0-15 are short
+ * percussive sounds (they become drums), the rest varied tones. */
+static void storm_timbre(int n, int version, unsigned char *img)
+{
+    char name[11];
+    int drum = n < 16, c = 24 + (n * 5 + version * 7) % 48;
+    sprintf(name, "Storm%c %02d", version ? 'B' : 'A', n);
+    la_common(img, name, (n + version) % 13, 0, 0x03, drum);
+    la_partial(la_part(img, 0), c, 50, n & 1, (n * 3) % 128, 30 + (n * 7 + version * 20) % 60, 95);
+    la_partial(la_part(img, 1), c + 12 > 96 ? 96 : c + 12, 53, (n >> 1) & 1, (n * 5 + 1) % 128,
+               40 + (n * 11) % 50, 75);
+    la_partial(la_part(img, 2), 36, 50, 1, 0, 60, 0);
+    la_partial(la_part(img, 3), 36, 50, 1, 0, 60, 0);
+    if (drum) {
+        int k;
+        for (k = 0; k < 2; k++) {
+            unsigned char *p = la_part(img, k);
+            p[P_TVA_T1] = 0; p[P_TVA_T1 + 1] = 25 + version * 15; p[P_TVA_T1 + 2] = 35;
+            p[P_TVA_L1] = 100; p[P_TVA_L1 + 1] = 30; p[P_TVA_L1 + 2] = 0; p[P_TVA_SUS] = 0;
+            p[P_PE_DEPTH] = 6; p[P_PE_T1] = 10; p[P_PE_L0] = 80; p[P_PE_L1] = 50;   /* a pitch drop */
+        }
+    }
+}
+
+static void storm_uploads(int with_temp)
+{
+    static const int scale[8] = { 60, 62, 64, 65, 67, 69, 71, 72 };
+    unsigned char img[MT_TIMBRE_SIZE];
+    unsigned long t0 = mt_now(), b0 = mt_bytes_sent, dt;
+    int i;
+    mt_note_on(3, 48, 90);                      /* a held note on part 2 throughout */
+    for (i = 0; i < 64 && !mt_abort; i++) {
+        storm_timbre(i, 0, img);
+        mt_dt1(mt_timbre_mem_addr(i), img, MT_TIMBRE_SIZE);
+        if (with_temp && i % 8 == 7) {          /* and part 1's timbre temp, played at once */
+            storm_timbre(i, 1, img);
+            mt_dt1(mt_timbre_temp_addr(0), img, MT_TIMBRE_SIZE);
+            play(2, scale[i / 8], 100, 120, 10);
+        }
+    }
+    mt_note_off(3, 48);
+    dt = mt_now() - t0;
+    printf("    %lu bytes in %lu ms\n", mt_bytes_sent - b0, dt);
+}
+
+static void t_storm(void)
+{
+    static const unsigned char kick_snare[16] = {
+        0, 4, 8, 4,  1, 5, 9, 5,  2, 6, 10, 6,  3, 7, 11, 15
+    };
+    unsigned char img[MT_TIMBRE_SIZE], rs[16 * 4];
+    unsigned int saved = mt_sysex_delay;
+    int bar, step, i;
+
+    printf("A: all 64 memory timbres uploaded back to back (as Sierra games do at\n"
+           "   the start of a song), with a note held on channel 3 and, every 8th\n"
+           "   timbre, part 1's timbre temp rewritten and a note played on channel 2.\n");
+    mt_display("Storm: uploads");
+    mt_program(3, 48);                          /* part 2: a preset (strings) */
+    printf("  with the current SysEx delay (%u ms):\n", saved);
+    storm_uploads(1);
+    if (!mt_abort) {
+        printf("  again with no delay:\n");
+        mt_sysex_delay = 0;
+        storm_uploads(1);
+        mt_sysex_delay = saved;
+    }
+
+    if (!mt_abort) {
+        printf("B: rhythm keys 36-51 -> memory timbres 0-15 (rhythm setup temp\n"
+               "   03 01 40), four bars of 16ths at 120 BPM with a chord on channel 3;\n"
+               "   between bars four of those timbres are rewritten (version B).\n");
+        mt_display("Storm: LA drums");
+        for (i = 0; i < 16; i++) {
+            rs[i * 4] = (unsigned char)i;       /* memory timbre i */
+            rs[i * 4 + 1] = 100;
+            rs[i * 4 + 2] = (unsigned char)(i % 15);
+            rs[i * 4 + 3] = 1;
+        }
+        mt_dt1(MT_RHYTHM_TEMP + 4UL * (36 - 24), rs, sizeof rs);
+    }
+    for (bar = 0; bar < 4 && !mt_abort; bar++) {
+        static const int chords[4][3] = { { 57, 60, 64 }, { 53, 57, 60 }, { 55, 59, 62 }, { 52, 56, 59 } };
+        for (i = 0; i < 3; i++)
+            mt_note_on(3, chords[bar][i], 80);
+        for (step = 0; step < 16 && !mt_abort; step++) {
+            int key = 36 + kick_snare[(step + bar * 3) % 16];
+            mt_note_on(10, key, step % 4 == 0 ? 120 : 90);
+            mt_wait(100);
+            mt_note_off(10, key);
+            mt_wait(25);
+        }
+        for (i = 0; i < 3; i++)
+            mt_note_off(3, chords[bar][i]);
+        if (bar < 3 && !mt_abort)
+            for (i = 0; i < 4; i++) {           /* rewrite drum timbres bar*4 .. bar*4+3 */
+                storm_timbre(bar * 4 + i, 1, img);
+                mt_dt1(mt_timbre_mem_addr(bar * 4 + i), img, MT_TIMBRE_SIZE);
+            }
+    }
+
+    printf("Restoring the factory state (all-parameters reset).\n");
+    mt_display("Storm: done");
+    mt_wait(1000);
+    mt_reset_all();
+    mt_wait(500);
+}
+
 /* ------------------------------------------------------------------ */
 
 void run_test(int n, const struct test_opts *o)
@@ -769,6 +1077,8 @@ void run_test(int n, const struct test_opts *o)
     case 8:  t_controllers(); break;
     case 9:  t_stress(); break;
     case 10: t_demo(); break;
+    case 11: t_la_coverage(); break;
+    case 12: t_storm(); break;
     }
     if (mt_abort) {
         printf("\n(aborted)\n");

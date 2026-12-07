@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: MIT */
+/* Copyright (c) 2026 the MTvave-32 authors */
 /* MTvave-32 MIDI input merge: several byte streams (USB, the TRS jack, the device's own keys) into the
  * synth's one input (mtv_synth_midi_in, a single-producer ring).
  *

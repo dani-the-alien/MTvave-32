@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: MIT */
+/* Copyright (c) 2026 the MTvave-32 authors */
 /*
  * mtvmidi.c - portable MIDI / Roland DT1 layer for MTVTEST.
  * MIT licensed, part of MTvave-32.

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+# Copyright (c) 2026 the MTvave-32 authors
 # Host build: unit tests and tools. The FM-1 firmware build lives in device/.
 CC ?= cc
 CFLAGS ?= -std=c99 -O2 -g -Wall -Wextra -Wshadow -Wno-unused-parameter
@@ -42,4 +43,4 @@ patches:
 tools: $(BUILD)/midi2wav
 
 $(BUILD)/translate_test: tests/translate_test.c core/src/mtv_translate.c $(FM_SRC) | $(BUILD)
-	$(CC) $(CPPFLAGS) $(CFLAGS) -o $@ $^ -lm
+	$(CC) $(CPPFLAGS) $(CFLAGS) -DMTV_TRANSLATE_TESTING -o $@ $^ -lm
