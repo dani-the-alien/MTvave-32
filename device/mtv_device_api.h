@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: MIT */
+/* Copyright (c) 2026 the MTvave-32 authors */
 /* Core API the FM-1 device layer would like, not yet in core/ (proposals for core/include/mtv_synth.h).
  *
  * The device layer builds and works without any of these: each is used only when the core says it has it

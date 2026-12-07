@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: MIT */
+/* Copyright (c) 2026 the MTvave-32 authors */
 /* MTvave-32 synth layer: MIDI in, MT-32 SysEx and parameter memory, parts, voice allocation
  * under the partial-reserve rules, mixing, reverb, the display. See mtv_synth.h for threading. */
 #include <string.h>

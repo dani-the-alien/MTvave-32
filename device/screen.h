@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: MIT */
+/* Copyright (c) 2026 the MTvave-32 authors */
 /* MTvave-32 front panel screen (240 x 240 RGB565): an MT-32-style dot-matrix line, part meters, status.
  *
  * Portable: it draws through two callbacks (fill a rectangle, send a block of pixels) with the

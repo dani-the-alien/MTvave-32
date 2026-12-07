@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 the MTvave-32 authors
 # Run MTVTEST.EXE inside a headless DOSBox and validate the logs.
 #
 #   sh tools/run_dosbox.sh [build-dir]

@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: MIT */
+/* Copyright (c) 2026 the MTvave-32 authors */
 /* LA -> FM translation: the translated patches keep the timbre's character. We can't compare
  * against an MT-32 here, so these are behavioural checks on rendered audio: attack time,
  * decay vs sustain, brightness vs TVF cutoff, pitch vs WG coarse, silence for muted partials. */

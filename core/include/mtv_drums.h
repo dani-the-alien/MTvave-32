@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: MIT */
+/* Copyright (c) 2026 the MTvave-32 authors */
 /* MTvave-32 sampled rhythm sounds: recorded one-shots for the MT-32 drum and percussion sounds
  * (rhythm sounds 0..29, R01 "Acou BD" .. R30 "Opn HiHat2"), the way the MT-32 itself plays them.
  * The sound effects (30..62) and memory timbres on drum keys stay FM.

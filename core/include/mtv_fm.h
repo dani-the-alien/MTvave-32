@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: MIT */
+/* Copyright (c) 2026 the MTvave-32 authors */
 /* MTvave-32 FM voice engine: a six-operator FM voice (msfa, Dexed's core, integer C).
  *
  * This is the contract between the synth layer (core/src) and the FM engine (core/fm).

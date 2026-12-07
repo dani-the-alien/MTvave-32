@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: MIT */
+/* Copyright (c) 2026 the MTvave-32 authors */
 /*
  * tests.h - the MTVTEST test catalogue (portable, no DOS dependencies).
  * MIT licensed, part of MTvave-32.

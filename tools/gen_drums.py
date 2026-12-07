@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
+# Copyright (c) 2026 the MTvave-32 authors
 """Generate core/src/mtv_drums.c: MTvave-32's sampled rhythm sounds 0..29 (the MT-32's drum and
 Latin-percussion PCM sounds) from CC0 recordings in VCSL (Versilian Studios, Sam Gossner).
 

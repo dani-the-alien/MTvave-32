@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: MIT */
+/* Copyright (c) 2026 the MTvave-32 authors */
 /* MTvave-32 on the M-VAVE FM-1: the device layer over felucca-bsp (device/bsp, MPL-2.0, included here
  * as the BSP's single compilation unit) and the portable core (core/, linked as separate objects).
  *

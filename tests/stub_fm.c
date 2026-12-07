@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: MIT */
+/* Copyright (c) 2026 the MTvave-32 authors */
 /* A stand-in FM engine for synth-layer tests: a voice outputs a constant (its velocity), and
  * dies a fixed number of blocks after release. Records calls for inspection. */
 #include <string.h>

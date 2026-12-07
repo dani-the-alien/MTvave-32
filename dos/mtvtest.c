@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: MIT */
+/* Copyright (c) 2026 the MTvave-32 authors */
 /*
  * MTVTEST - MT-32 compatibility test program for MTvave-32.
  *

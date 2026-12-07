@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: MIT */
+/* Copyright (c) 2026 the MTvave-32 authors */
 /* The MT-32's four reverb modes, cheaply: ROOM / HALL / PLATE are a Schroeder-Moorer reverb
  * (four damped combs, then two all-passes per side, in the spirit of Freeverb, which is public
  * domain), TAP DELAY is a three-tap feedback delay. All modes share one int16 buffer pool.

@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 the MTvave-32 authors
 """Validate MTVTEST message logs.
 
 Log format (written by MTVTEST.EXE /DUMP or /LOG, and by test_host):

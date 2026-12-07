@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: MIT */
+/* Copyright (c) 2026 the MTvave-32 authors */
 /* MTvave-32 on the FM-1: memory map of the app (the BSP's conventions: chip/crt0.S, chip/fm1_guard.h,
  * fm1_cstart in device/main_fm1.c).
  *   XIP      code and constants run in place: app.bin offset 0 is 0x02000120; the app slot is 0x8DFBC

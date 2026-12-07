@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 the MTvave-32 authors
 # MTVTEST build (GNU make on a Linux/macOS host).
 #
 #   make WATCOM=/path/to/open-watcom-v2      -> build/MTVTEST.EXE

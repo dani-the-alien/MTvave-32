@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: MIT */
+/* Copyright (c) 2026 the MTvave-32 authors */
 /* LA timbre -> FM patch.
  *
  * An MT-32 timbre is up to four partials, each a synth wave (square / saw through a resonant

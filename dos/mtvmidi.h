@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: MIT */
+/* Copyright (c) 2026 the MTvave-32 authors */
 /*
  * mtvmidi.h - portable MIDI / Roland SysEx layer for MTVTEST.
  *

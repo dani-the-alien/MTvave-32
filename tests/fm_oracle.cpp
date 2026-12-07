@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+// Copyright (c) 2026 the MTvave-32 authors
 // Reference renderer for tests/fm_compare.py: renders one note of a 155-byte VCED patch with Dexed's
 // original msfa (C++, Apache-2.0; not in this repo: built from a Dexed checkout by tests/build_fm.sh,
 // with tests/fm_oracle_stubs/ standing in for JUCE, MTS-ESP and the tuning library).

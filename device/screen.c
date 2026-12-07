@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: MIT */
+/* Copyright (c) 2026 the MTvave-32 authors */
 /* MTvave-32 front panel screen: see screen.h. */
 #include "screen.h"
 #include "font5x7.h"

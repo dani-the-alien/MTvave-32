@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: MIT */
+/* Copyright (c) 2026 the MTvave-32 authors */
 /* Synth-layer tests: MIDI parsing, MT-32 SysEx and memory, parts, voice allocation, display. */
 #include <stdio.h>
 #include <string.h>

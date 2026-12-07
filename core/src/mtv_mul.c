@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: MIT */
+/* Copyright (c) 2026 the MTvave-32 authors */
 /* See mtv_mul.h: the only place our device code multiplies to 64 bits. */
 #include "../include/mtv_mul.h"
 #define NOINLINE __attribute__((noinline))

@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: MIT */
+/* Copyright (c) 2026 the MTvave-32 authors */
 /* LA timbre -> FM patch: approximate an MT-32 timbre (246 bytes, as SysEx writes it to timbre
  * temp or timbre memory) with a six-operator FM patch (155-byte VCED). */
 #ifndef MTV_TRANSLATE_H

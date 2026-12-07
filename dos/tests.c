@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: MIT */
+/* Copyright (c) 2026 the MTvave-32 authors */
 /*
  * tests.c - the twelve MTVTEST tests.  Portable C89: only talks to the
  * mtvmidi layer, so the host harness (test_host.c) produces exactly the

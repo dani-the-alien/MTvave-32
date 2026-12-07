@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: MIT */
+/* Copyright (c) 2026 the MTvave-32 authors */
 #ifndef MTV_REVERB_H
 #define MTV_REVERB_H
 #include <stdint.h>

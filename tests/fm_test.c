@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: MIT */
+/* Copyright (c) 2026 the MTvave-32 authors */
 /* Host tests of the FM engine (core/fm): pitch, scale, release, a few hand-made DX7 voices, cost.
  *
  *   fm_test [out_dir]

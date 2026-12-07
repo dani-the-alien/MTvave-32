@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+# Copyright (c) 2026 the MTvave-32 authors
 # MTvave-32 device layer.
 #   make -C device host          host check: screen, keys, MIDI merge; PNG screenshots in $(OUT)
 #   make -C device font          regenerate font5x7.h from tools/gen_font.py
